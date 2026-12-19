@@ -1,195 +1,533 @@
 {% extends "base.html" %}
-{% block title %}Ders kaydı · Hafızlık Takip{% endblock %}
+{% load l10n %}
+{% block title %}{% if lesson %}Ders kaydını düzenle{% else %}Yeni ders kaydı{% endif %} · {{ student.full_name }}{% endblock %}
 {% block content %}
-<a href="{% url 'students:detail' student.pk %}" class="back"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }}</a>
-<div class="page-head">
-  <div>
-    <h1 class="h1">{% if lesson %}Ders kaydını düzenle{% else %}Yeni ders kaydı{% endif %}</h1>
-    <p class="sub">{{ student.full_name }}</p>
-  </div>
+<div class="row between row-wrap mb-4">
+  <a href="{% url 'students:detail' student.pk %}" class="back" style="margin-bottom:0">
+    <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }} profiline dön
+  </a>
+  <a href="{% url 'lessons:daily_entry' %}" class="link small">Başka öğrenci seç</a>
 </div>
 
-<form method="post" class="card card-wide">
-  {% csrf_token %}
-  <div class="field-grid three">
-    <div class="field">
-      <label class="label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
-      {{ form.date }}
-      {% if form.date.errors %}<p class="err">{{ form.date.errors|join:", " }}</p>{% endif %}
+<div class="card card-wide mb-4" style="padding:16px 20px">
+  <div class="row row-wrap between">
+    <div class="row">
+      <span class="avatar" style="width:44px;height:44px;font-size:17px">{{ student.full_name|slice:":1" }}</span>
+      <div>
+        <h1 class="h2" style="font-size:18px">{% if lesson %}Ders kaydını düzenle{% else %}Günlük ders kaydı{% endif %}</h1>
+        <p class="small muted">{{ student.full_name }} · Genel ilerleme: <strong>%{{ progress.progress_percent }}</strong> ({{ progress.completed }} pişmiş / {{ progress.memorized_total }} ezber sayfa)</p>
+      </div>
     </div>
-    <div class="field">
-      <label class="label" for="{{ form.attendance.id_for_label }}">{{ form.attendance.label }}</label>
-      {{ form.attendance }}
-    </div>
-    <div class="field">
-      <label class="label" for="{{ form.quality.id_for_label }}">{{ form.quality.label }}</label>
-      {{ form.quality }}
-    </div>
+    <a href="{% url 'memorization:map' student.pk %}" class="btn btn-secondary btn-sm">
+      <svg class="ic ic-sm"><use href="#i-map"/></svg>Harita
+    </a>
   </div>
+  <div class="progress mt-3"><i style="width: {{ progress.progress_percent|unlocalize }}%"></i></div>
+</div>
 
-  <div id="ham-fields" class="stack" style="margin-top:24px;padding-top:22px;border-top:1px solid var(--line)">
-    <div>
-      <h2 class="h2">Ham (yeni ezber)</h2>
-      <p class="help">Bugün verilen yeni dersin cüzünü ve sayfa aralığını girin.</p>
+<form method="post" class="card card-wide" id="lesson-entry-form">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger mb-4" role="alert">
+      <svg class="ic"><use href="#i-alert"/></svg>
+      <div>{{ form.non_field_errors|join:", " }}</div>
     </div>
+  {% endif %}
+
+  <!-- 1. Tarih, Katılım ve Kalite -->
+  <section class="form-section">
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+        {{ form.date }}
+        {% if form.date.errors %}<p class="err">{{ form.date.errors|join:", " }}</p>{% endif %}
+      </div>
+
+      <div class="field">
+        <label class="label" id="attendance-seg-label">{{ form.attendance.label }}</label>
+        <div class="sr-only">{{ form.attendance }}</div>
+        <div class="seg-group" role="radiogroup" aria-labelledby="attendance-seg-label">
+          <button type="button" class="seg-pill tone-ok-pill" data-att-val="present">
+            <svg class="ic ic-sm"><use href="#i-check"/></svg>Geldi
+          </button>
+          <button type="button" class="seg-pill tone-danger-pill" data-att-val="absent">
+            Gelmedi
+          </button>
+          <button type="button" class="seg-pill tone-warn-pill" data-att-val="excused">
+            İzinli
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" id="quality-field-wrap">
+      <label class="label">{{ form.quality.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+      <div class="sr-only">{{ form.quality }}</div>
+      <div class="chip-row" id="quality-chips">
+        <button type="button" class="choice-chip" data-qual-val="excellent">Çok İyi</button>
+        <button type="button" class="choice-chip" data-qual-val="good">İyi</button>
+        <button type="button" class="choice-chip" data-qual-val="average">Orta</button>
+        <button type="button" class="choice-chip" data-qual-val="weak">Zayıf</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Ham (Yeni Ezber) ve Pişmiş -->
+  <section id="ham-fields" class="form-section">
+    <div class="sec-head row-wrap">
+      <div class="sec-head-left">
+        <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-book"/></svg></span>
+        <div>
+          <h2 class="h2">Ham (yeni ezber)</h2>
+          <p class="help">Bugün dinletilen yeni dersin cüzünü ve cüz içi sayfa aralığını seçin.</p>
+        </div>
+      </div>
+      <span class="badge badge-info nodot" id="ham-count-badge" hidden>0 sayfa</span>
+    </div>
+
+    {% if not lesson and recommended_ham %}
+    <div class="smart-suggest" id="smart-ham-banner">
+      <span>
+        {% if recommended_ham.last %}
+          Son kayıt: <strong>{{ recommended_ham.juz }}. Cüz, {{ recommended_ham.last }}. sayfa</strong> · Önerilen devam: <strong>{{ recommended_ham.juz }}. Cüz, {{ recommended_ham.page }}. sayfa</strong>
+        {% else %}
+          Önerilen başlangıç: <strong>{{ recommended_ham.juz }}. Cüz, {{ recommended_ham.page }}. sayfa</strong>
+        {% endif %}
+      </span>
+      <button type="button" class="btn btn-primary btn-sm" id="apply-smart-ham"
+              data-juz="{{ recommended_ham.juz }}" data-page="{{ recommended_ham.page }}">
+        Öneriyi doldur
+      </button>
+    </div>
+    {% endif %}
+
     <div class="field-grid three">
       <div class="field">
         <label class="label" for="{{ form.ham_juz.id_for_label }}">{{ form.ham_juz.label }}</label>
         {{ form.ham_juz }}
         <p class="help ok" id="ham-juz-suggestion-hint"></p>
       </div>
+
       <div class="field">
-        <label class="label" for="{{ form.ham_start_page.id_for_label }}">{{ form.ham_start_page.label }}</label>
-        {{ form.ham_start_page }}
-        <p class="help" id="ham-start-hint">Cüz seçin</p>
+        <label class="label" for="{{ form.ham_start_page.id_for_label }}">Başlangıç sayfası</label>
+        <div class="stepper">
+          <button type="button" class="step-btn" data-step-target="id_ham_start_local" data-step="-1" aria-label="Başlangıç sayfasını azalt">−</button>
+          {{ form.ham_start_page }}
+          <button type="button" class="step-btn" data-step-target="id_ham_start_local" data-step="1" aria-label="Başlangıç sayfasını artır">+</button>
+        </div>
+        <p class="help" id="ham-start-hint">Önce cüz seçin</p>
       </div>
+
       <div class="field">
-        <label class="label" for="{{ form.ham_end_page.id_for_label }}">{{ form.ham_end_page.label }}</label>
-        {{ form.ham_end_page }}
-        <p class="help" id="ham-end-hint">Cüz seçin</p>
+        <label class="label" for="{{ form.ham_end_page.id_for_label }}">Bitiş sayfası</label>
+        <div class="stepper">
+          <button type="button" class="step-btn" data-step-target="id_ham_end_local" data-step="-1" aria-label="Bitiş sayfasını azalt">−</button>
+          {{ form.ham_end_page }}
+          <button type="button" class="step-btn" data-step-target="id_ham_end_local" data-step="1" aria-label="Bitiş sayfasını artır">+</button>
+        </div>
+        <p class="help" id="ham-end-hint">Önce cüz seçin</p>
       </div>
     </div>
+
     {% if form.ham_juz.errors %}<p class="err">{{ form.ham_juz.errors|join:", " }}</p>{% endif %}
     {% if form.ham_start_page.errors %}<p class="err">{{ form.ham_start_page.errors|join:", " }}</p>{% endif %}
     {% if form.ham_end_page.errors %}<p class="err">{{ form.ham_end_page.errors|join:", " }}</p>{% endif %}
 
     <div>
-      <div class="check">
+      <label class="toggle-card" id="pismis-toggle-card" for="{{ form.pismis_done.id_for_label }}">
         {{ form.pismis_done }}
-        <label for="{{ form.pismis_done.id_for_label }}">{{ form.pismis_done.label }}</label>
-      </div>
-      <p class="help" style="margin-top:4px">Ham dersin hemen ardından, bu cüzde daha önce ezberlenmiş eski sayfalar da dinletildiyse işaretleyin.</p>
-    </div>
-
-    <div class="field" style="max-width:320px">
-      <label class="label" for="{{ form.pismis_page_count.id_for_label }}">{{ form.pismis_page_count.label }}</label>
-      {{ form.pismis_page_count }}
-      {% if form.pismis_page_count.errors %}<p class="err">{{ form.pismis_page_count.errors|join:", " }}</p>{% endif %}
-    </div>
-  </div>
-
-  <div id="has-fields" style="margin-top:24px;padding-top:22px;border-top:1px solid var(--line)">
-    <h2 class="h2">Has (tekrar) — tekrar edilen cüzler</h2>
-    <p class="help" style="margin-bottom:14px">Bugün tekrar edilen cüzleri seçin. Seçilen her cüzün tekrar sayacı otomatik olarak bir artar.</p>
-    {{ formset.management_form }}
-    <div id="revision-rows" class="stack-sm">
-      {% for rform in formset %}
-      <div class="revision-row">
-        {{ rform.id }}
         <div class="grow">
+          <p class="strong small">Pişmiş (ham arkası eski sayfalar) okundu</p>
+          <p class="help">Yeni ham dersinin hemen arkasından aynı cüzdeki önceki sayfalar da dinletildiyse işaretleyin.</p>
+        </div>
+      </label>
+
+      <div id="pismis-count-wrap" class="field mt-3" style="max-width:280px" hidden>
+        <label class="label" for="{{ form.pismis_page_count.id_for_label }}">Kaç sayfa pişmiş okundu? <span class="faint xs">(isteğe bağlı)</span></label>
+        <div class="stepper">
+          <button type="button" class="step-btn" data-step-target="id_pismis_page_count" data-step="-1" aria-label="Pişmiş sayfa sayısını azalt">−</button>
+          {{ form.pismis_page_count }}
+          <button type="button" class="step-btn" data-step-target="id_pismis_page_count" data-step="1" aria-label="Pişmiş sayfa sayısını artır">+</button>
+        </div>
+        {% if form.pismis_page_count.errors %}<p class="err">{{ form.pismis_page_count.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Has (Tekrar Edilen Cüzler) — Görsel Cüz Seçici -->
+  <section id="has-fields" class="form-section">
+    <div class="sec-head row-wrap">
+      <div class="sec-head-left">
+        <span class="chip-ic warn"><svg class="ic ic-sm"><use href="#i-repeat"/></svg></span>
+        <div>
+          <h2 class="h2">Has (tekrar edilen cüzler)</h2>
+          <p class="help">Bugün baştan sona tekrar verilen cüzlere dokunun. Yalnızca ham ezberi tamamlanmış cüzler seçilebilir.</p>
+        </div>
+      </div>
+      <span class="badge badge-ok nodot" id="has-selected-badge" hidden>0 cüz seçildi</span>
+    </div>
+
+    {% for rform in formset %}
+      {% if rform.juz_number.errors %}
+        <div class="alert alert-danger" role="alert">
+          <svg class="ic"><use href="#i-alert"/></svg>
+          <div>{{ rform.juz_number.errors|join:", " }}</div>
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    <div class="juz-picker" id="visual-has-picker" role="group" aria-label="Tekrar edilen cüz seçimi">
+      {% for juz in juz_map %}
+        <button type="button"
+                class="juz-pick-btn"
+                data-has-juz="{{ juz.juz_number }}"
+                aria-pressed="false">
+          <b>{{ juz.juz_number }}. Cüz</b>
+          <small class="juz-pick-sub">{% if juz.tur_count > 0 %}{{ juz.tur_count }}. tur{% else %}Ham hazır{% endif %}</small>
+        </button>
+      {% endfor %}
+    </div>
+
+    <!-- Sunucu doğrulaması ve kayıt için senkronize Django Formset -->
+    <div id="formset-hidden-store" hidden>
+      {{ formset.management_form }}
+      <div id="revision-rows">
+        {% for rform in formset %}
+        <div class="revision-row" data-existing="{% if rform.instance.pk %}1{% else %}0{% endif %}">
+          {{ rform.id }}
           {{ rform.juz_number }}
           {{ rform.start_page }}
           {{ rform.end_page }}
-          {% if rform.juz_number.errors %}<p class="err">{{ rform.juz_number.errors|join:", " }}</p>{% endif %}
+          {% if rform.DELETE %}{{ rform.DELETE }}{% endif %}
         </div>
-        {% if rform.DELETE %}<label class="check small faint">{{ rform.DELETE }} Sil</label>{% endif %}
+        {% endfor %}
       </div>
-      {% endfor %}
     </div>
-    <button type="button" onclick="addRevisionRow()" class="btn btn-ghost btn-sm" style="margin-top:10px"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Tekrar edilen cüz ekle</button>
-  </div>
+  </section>
 
-  <div class="field" style="margin-top:24px;padding-top:22px;border-top:1px solid var(--line)">
-    <label class="label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
-    {{ form.notes }}
-  </div>
+  <!-- 4. Notlar ve Kaydet -->
+  <section class="form-section">
+    <div class="field">
+      <label class="label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+      {{ form.notes }}
+    </div>
 
-  <div class="actions actions-stack" style="margin-top:24px">
-    <a href="{% url 'students:detail' student.pk %}" class="btn btn-ghost">Vazgeç</a>
-    <button type="submit" class="btn btn-primary">Kaydet</button>
-  </div>
+    <div class="actions actions-stack">
+      <a href="{% url 'students:detail' student.pk %}" class="btn btn-secondary">Vazgeç</a>
+      <button type="submit" class="btn btn-primary">
+        <svg class="ic ic-sm"><use href="#i-check"/></svg>{% if lesson %}Değişiklikleri kaydet{% else %}Ders kaydını kaydet{% endif %}
+      </button>
+    </div>
+  </section>
 </form>
 
 <script>
-  // Her cüzün kaç sayfadan oluştuğu (30. cüz genelde daha kısadır) — sunucudaki
-  // core.quran.juz_page_count ile birebir aynı mantık, sadece istemci tarafı ipucu içindir.
-  const JUZ_PAGE_COUNTS = {{ juz_page_counts_json|safe }};
+(function () {
+  var JUZ_PAGE_COUNTS = {{ juz_page_counts_json|safe }};
+  var JUZ_NEXT_HAM_PAGES = {{ juz_next_ham_pages_json|safe }};
+  var JUZ_MISSING_LOCAL = {{ juz_missing_local_json|safe }};
+  var JUZ_TUR_COUNTS = {{ juz_tur_counts_json|safe }};
 
-  // Öğrencinin her cüzde daha önce ham (yeni ezber) olarak en son hangi sayfaya kadar
-  // ders aldığı — sunucuda memorization.services.get_juz_next_ham_pages ile hesaplanır.
-  // Hoca cüz seçtiğinde başlangıç/bitiş sayfaları bu öneriyle otomatik doldurulur;
-  // hoca dilerse her zaman elle değiştirebilir.
-  const JUZ_NEXT_HAM_PAGES = {{ juz_next_ham_pages_json|safe }};
+  // 1. Katılım (Geldi / Gelmedi / İzinli) Segmented Kontrolü
+  var attendanceSelect = document.getElementById('id_attendance');
+  var attPills = document.querySelectorAll('[data-att-val]');
+  var hamFields = document.getElementById('ham-fields');
+  var hasFields = document.getElementById('has-fields');
+  var qualityWrap = document.getElementById('quality-field-wrap');
 
-  // Devam durumu "Gelmedi" ise ham ve tekrar alanlarını gizle
-  const attendanceSelect = document.getElementById('id_attendance');
-  const hamFields = document.getElementById('ham-fields');
-  const hasFields = document.getElementById('has-fields');
-  function toggleHamFields() {
-    const isAbsent = attendanceSelect && attendanceSelect.value === 'absent';
-    if (hamFields) hamFields.style.display = isAbsent ? 'none' : '';
-    if (hasFields) hasFields.style.display = isAbsent ? 'none' : '';
+  function syncAttendanceUI() {
+    var val = attendanceSelect ? attendanceSelect.value : 'present';
+    attPills.forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-att-val') === val);
+    });
+    var hideLesson = (val === 'absent');
+    if (hamFields) hamFields.style.display = hideLesson ? 'none' : '';
+    if (hasFields) hasFields.style.display = hideLesson ? 'none' : '';
+    if (qualityWrap) qualityWrap.style.display = hideLesson ? 'none' : '';
   }
+  attPills.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!attendanceSelect) return;
+      attendanceSelect.value = btn.getAttribute('data-att-val');
+      syncAttendanceUI();
+    });
+  });
   if (attendanceSelect) {
-    attendanceSelect.addEventListener('change', toggleHamFields);
-    toggleHamFields();
+    attendanceSelect.addEventListener('change', syncAttendanceUI);
+    syncAttendanceUI();
   }
 
-  // Seçilen cüze göre "cüz içi sayfa" alanlarının üst sınırını, ipucunu ve
-  // otomatik sayfa önerisini günceller. `prefill=true` iken (hoca cüzü elle
-  // DEĞİŞTİRDİĞİNDE) başlangıç/bitiş kutularını öneriyle otomatik doldurur;
-  // sayfa ilk açıldığında (düzenleme ekranında zaten dolu değerler varsa)
-  // sadece bilgi metnini gösterir, mevcut değerlere dokunmaz.
-  const hamJuzSelect = document.getElementById('id_ham_juz');
-  const hamStartInput = document.getElementById('id_ham_start_local');
-  const hamEndInput = document.getElementById('id_ham_end_local');
-  const hamStartHint = document.getElementById('ham-start-hint');
-  const hamEndHint = document.getElementById('ham-end-hint');
-  const hamSuggestionHint = document.getElementById('ham-juz-suggestion-hint');
+  // 2. Ders Kalitesi Tek Dokunuş Çipleri (Tekrar basınca temizlenir)
+  var qualitySelect = document.getElementById('{{ form.quality.id_for_label }}');
+  var qualChips = document.querySelectorAll('[data-qual-val]');
+  function syncQualityUI() {
+    var val = qualitySelect ? qualitySelect.value : '';
+    qualChips.forEach(function (chip) {
+      chip.classList.toggle('is-active', chip.getAttribute('data-qual-val') === val);
+    });
+  }
+  qualChips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      if (!qualitySelect) return;
+      var target = chip.getAttribute('data-qual-val');
+      qualitySelect.value = (qualitySelect.value === target) ? '' : target;
+      syncQualityUI();
+    });
+  });
+  syncQualityUI();
+
+  // 3. Pişmiş Kartı Açılır Alanı
+  var pismisCheck = document.getElementById('{{ form.pismis_done.id_for_label }}');
+  var pismisCard = document.getElementById('pismis-toggle-card');
+  var pismisCountWrap = document.getElementById('pismis-count-wrap');
+  var pismisCountInput = document.getElementById('id_pismis_page_count');
+  function syncPismisUI() {
+    var checked = !!(pismisCheck && pismisCheck.checked);
+    if (pismisCard) pismisCard.classList.toggle('is-checked', checked);
+    if (pismisCountWrap) pismisCountWrap.hidden = !checked && !(pismisCountInput && pismisCountInput.value);
+  }
+  if (pismisCheck) {
+    pismisCheck.addEventListener('change', syncPismisUI);
+    syncPismisUI();
+  }
+
+  // 4. Ham Cüz, Sayfa Sınırları, Stepper (- / +) ve Canlı Sayfa Sayacı
+  var hamJuzSelect = document.getElementById('id_ham_juz');
+  var hamStartInput = document.getElementById('id_ham_start_local');
+  var hamEndInput = document.getElementById('id_ham_end_local');
+  var hamStartHint = document.getElementById('ham-start-hint');
+  var hamEndHint = document.getElementById('ham-end-hint');
+  var hamSuggestionHint = document.getElementById('ham-juz-suggestion-hint');
+  var hamCountBadge = document.getElementById('ham-count-badge');
+
+  function updateHamSummaryAndHasLocks() {
+    var juz = hamJuzSelect ? hamJuzSelect.value : '';
+    var s = hamStartInput ? parseInt(hamStartInput.value, 10) : NaN;
+    var e = hamEndInput ? parseInt(hamEndInput.value, 10) : NaN;
+    if (hamCountBadge) {
+      if (juz && !isNaN(s) && !isNaN(e) && e >= s) {
+        hamCountBadge.textContent = (e - s + 1) + ' sayfa yeni ezber';
+        hamCountBadge.hidden = false;
+      } else {
+        hamCountBadge.hidden = true;
+      }
+    }
+    refreshHasPickerLocks();
+  }
 
   function updateHamPageBounds(prefill) {
-    const juz = hamJuzSelect ? hamJuzSelect.value : '';
-    const maxPage = juz && JUZ_PAGE_COUNTS[juz] ? JUZ_PAGE_COUNTS[juz] : 20;
-    const hint = juz ? `1-${maxPage}. sayfa arası` : 'Önce cüz seçin';
-    [hamStartInput, hamEndInput].forEach(el => { if (el) { el.max = maxPage; el.min = 1; } });
+    var juz = hamJuzSelect ? hamJuzSelect.value : '';
+    var maxPage = juz && JUZ_PAGE_COUNTS[juz] ? JUZ_PAGE_COUNTS[juz] : 20;
+    var hint = juz ? ('1–' + maxPage + '. sayfa arası') : 'Önce cüz seçin';
+    [hamStartInput, hamEndInput].forEach(function (el) {
+      if (el) { el.max = maxPage; el.min = 1; }
+    });
     if (hamStartHint) hamStartHint.textContent = hint;
     if (hamEndHint) hamEndHint.textContent = hint;
 
-    if (!hamSuggestionHint) return;
-    if (!juz || !JUZ_NEXT_HAM_PAGES[juz]) {
-      hamSuggestionHint.textContent = '';
-      return;
+    if (hamSuggestionHint) {
+      if (!juz || !JUZ_NEXT_HAM_PAGES[juz]) {
+        hamSuggestionHint.textContent = '';
+      } else {
+        var info = JUZ_NEXT_HAM_PAGES[juz];
+        if (info.suggested_page === null) {
+          hamSuggestionHint.textContent = 'Bu cüzün ham ezberi tamamlanmış; aşağıdan tekrar (has) olarak seçebilirsiniz.';
+          if (prefill) { hamStartInput.value = ''; hamEndInput.value = ''; }
+        } else if (info.last_local_page) {
+          hamSuggestionHint.textContent = 'Daha önce ' + info.last_local_page + '. sayfaya kadar alındı · Öneri: ' + info.suggested_page + '. sayfa';
+          if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
+        } else {
+          hamSuggestionHint.textContent = 'Bu cüzden ilk ders · Öneri: 1. sayfa';
+          if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
+        }
+      }
     }
-    const info = JUZ_NEXT_HAM_PAGES[juz];
-    if (info.suggested_page === null) {
-      hamSuggestionHint.textContent = `Bu cüzün tamamı (1-${maxPage}. sayfa) daha önce ham olarak verilmiş — yeni sayfa kalmadı, sadece tekrar (has) girebilirsiniz.`;
-      if (prefill) { hamStartInput.value = ''; hamEndInput.value = ''; }
-    } else if (info.last_local_page) {
-      hamSuggestionHint.textContent = `Bu cüzde daha önce ${info.last_local_page}. sayfaya kadar ders verilmiş — önerilen: ${info.suggested_page}. sayfadan devam.`;
-      if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
-    } else {
-      hamSuggestionHint.textContent = `Bu cüzden ilk kez ders veriliyor — önerilen: 1. sayfadan başlayın.`;
-      if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
-    }
-  }
-  if (hamJuzSelect) {
-    // Hoca cüzü elle değiştirdiğinde: sayfa kutularını öneriyle otomatik doldur.
-    hamJuzSelect.addEventListener('change', () => updateHamPageBounds(true));
-    // Sayfa ilk açıldığında: sadece sınır/bilgi metnini göster, mevcut değerlere dokunma
-    // (örn. düzenleme ekranında zaten girilmiş bir ders varsa değerleri ezmesin).
-    updateHamPageBounds(false);
+    updateHamSummaryAndHasLocks();
   }
 
-  // Yeni tekrar (has) satırı ekleme (Django formset TOTAL_FORMS güncellemesiyle)
-  function addRevisionRow() {
-    const totalForms = document.getElementById('id_revision_ranges-TOTAL_FORMS');
-    const idx = parseInt(totalForms.value, 10);
-    const container = document.getElementById('revision-rows');
-    const row = document.createElement('div');
-    row.className = 'revision-row';
-    let options = '<option value="">Cüz seçin</option>';
-    for (let i = 1; i <= 30; i++) {
-      options += `<option value="${i}">${i}. Cüz</option>`;
-    }
-    row.innerHTML = `
-      <div class="grow">
-        <select name="revision_ranges-${idx}-juz_number" class="input" aria-label="Tekrar edilen cüz">${options}</select>
-        <input type="hidden" name="revision_ranges-${idx}-start_page">
-        <input type="hidden" name="revision_ranges-${idx}-end_page">
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm danger" onclick="this.closest('.revision-row').querySelector('select').value='';this.closest('.revision-row').style.display='none'" aria-label="Satırı kaldır">Kaldır</button>`;
-    container.appendChild(row);
-    totalForms.value = idx + 1;
+  var smartBtn = document.getElementById('apply-smart-ham');
+  if (smartBtn && hamJuzSelect) {
+    smartBtn.addEventListener('click', function () {
+      var j = smartBtn.getAttribute('data-juz');
+      var p = smartBtn.getAttribute('data-page');
+      hamJuzSelect.value = j;
+      updateHamPageBounds(false);
+      if (hamStartInput) hamStartInput.value = p;
+      if (hamEndInput) hamEndInput.value = p;
+      updateHamSummaryAndHasLocks();
+    });
   }
+
+  document.querySelectorAll('[data-step-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var targetId = btn.getAttribute('data-step-target');
+      var delta = parseInt(btn.getAttribute('data-step'), 10);
+      var input = document.getElementById(targetId);
+      if (!input) return;
+      var min = input.min !== '' ? parseInt(input.min, 10) : 0;
+      var max = input.max !== '' ? parseInt(input.max, 10) : 604;
+      var cur = parseInt(input.value, 10);
+      if (isNaN(cur)) cur = delta > 0 ? Math.max(min, 1) : min;
+      else cur = Math.min(Math.max(cur + delta, min), max);
+      input.value = cur;
+
+      if (targetId === 'id_ham_start_local' && hamEndInput) {
+        var endVal = parseInt(hamEndInput.value, 10);
+        if (isNaN(endVal) || endVal < cur) hamEndInput.value = cur;
+      } else if (targetId === 'id_ham_end_local' && hamStartInput) {
+        var startVal = parseInt(hamStartInput.value, 10);
+        if (isNaN(startVal) || startVal > cur) hamStartInput.value = cur;
+      }
+      updateHamSummaryAndHasLocks();
+    });
+  });
+
+  if (hamStartInput) hamStartInput.addEventListener('input', updateHamSummaryAndHasLocks);
+  if (hamEndInput) hamEndInput.addEventListener('input', updateHamSummaryAndHasLocks);
+
+  // 5. Görsel 30 Cüz Has Seçici <-> Django RevisionRecordFormSet Senkronizasyonu
+  var totalFormsInput = document.getElementById('id_revision_ranges-TOTAL_FORMS');
+  var revisionRowsContainer = document.getElementById('revision-rows');
+  var hasButtons = document.querySelectorAll('[data-has-juz]');
+  var hasSelectedBadge = document.getElementById('has-selected-badge');
+  var selectedHasJuzs = new Set();
+
+  // Başlangıçta formset içinde seçili olan cüzleri oku (düzenleme veya doğrulama hatası dönüşü)
+  revisionRowsContainer.querySelectorAll('.revision-row').forEach(function (row) {
+    var sel = row.querySelector('select[name$="-juz_number"]');
+    var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+    if (sel && sel.value && !(del && del.checked)) {
+      selectedHasJuzs.add(String(sel.value));
+    }
+  });
+
+  function isJuzCoveredNow(juzStr) {
+    var missing = JUZ_MISSING_LOCAL[juzStr] || [];
+    if (missing.length === 0) return true;
+    var curJuz = hamJuzSelect ? String(hamJuzSelect.value) : '';
+    if (curJuz !== juzStr) return false;
+    var s = hamStartInput ? parseInt(hamStartInput.value, 10) : NaN;
+    var e = hamEndInput ? parseInt(hamEndInput.value, 10) : NaN;
+    if (isNaN(s) || isNaN(e) || e < s) return false;
+    for (var i = 0; i < missing.length; i++) {
+      if (missing[i] < s || missing[i] > e) return false;
+    }
+    return true;
+  }
+
+  function syncFormsetFromSelectedSet() {
+    var desired = Array.from(selectedHasJuzs);
+    var rows = Array.from(revisionRowsContainer.querySelectorAll('.revision-row'));
+    var handled = new Set();
+
+    // Önce mevcut (veritabanında ID'si olan) satırları eşleştir veya DELETE işaretle
+    rows.forEach(function (row) {
+      var idInput = row.querySelector('input[name$="-id"]');
+      var sel = row.querySelector('select[name$="-juz_number"]');
+      var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+      if (idInput && idInput.value && sel && sel.value) {
+        var jVal = String(sel.value);
+        if (selectedHasJuzs.has(jVal) && !handled.has(jVal)) {
+          if (del) del.checked = false;
+          handled.add(jVal);
+        } else {
+          if (del) del.checked = true;
+        }
+      }
+    });
+
+    // Yeni (ID'si boş) satırları sıfırla ve kalan seçili cüzleri yerleştir
+    var emptyRows = rows.filter(function (row) {
+      var idInput = row.querySelector('input[name$="-id"]');
+      return !idInput || !idInput.value;
+    });
+    emptyRows.forEach(function (row) {
+      var sel = row.querySelector('select[name$="-juz_number"]');
+      var sp = row.querySelector('input[name$="-start_page"]');
+      var ep = row.querySelector('input[name$="-end_page"]');
+      var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+      if (sel) sel.value = '';
+      if (sp) sp.value = '';
+      if (ep) ep.value = '';
+      if (del) del.checked = false;
+    });
+
+    var remaining = desired.filter(function (j) { return !handled.has(j); });
+    remaining.forEach(function (jVal, index) {
+      var targetRow = emptyRows[index];
+      if (!targetRow) {
+        var newIdx = parseInt(totalFormsInput.value, 10);
+        targetRow = document.createElement('div');
+        targetRow.className = 'revision-row';
+        var opts = '<option value="">Cüz seçin</option>';
+        for (var k = 1; k <= 30; k++) opts += '<option value="' + k + '">' + k + '. Cüz</option>';
+        targetRow.innerHTML =
+          '<input type="hidden" name="revision_ranges-' + newIdx + '-id" value="">' +
+          '<select name="revision_ranges-' + newIdx + '-juz_number">' + opts + '</select>' +
+          '<input type="hidden" name="revision_ranges-' + newIdx + '-start_page" value="">' +
+          '<input type="hidden" name="revision_ranges-' + newIdx + '-end_page" value="">';
+        revisionRowsContainer.appendChild(targetRow);
+        totalFormsInput.value = newIdx + 1;
+        emptyRows.push(targetRow);
+      }
+      var sel = targetRow.querySelector('select[name$="-juz_number"]');
+      if (sel) sel.value = jVal;
+    });
+  }
+
+  function refreshHasPickerLocks() {
+    hasButtons.forEach(function (btn) {
+      var jStr = btn.getAttribute('data-has-juz');
+      var covered = isJuzCoveredNow(jStr);
+      var selected = selectedHasJuzs.has(jStr);
+      var sub = btn.querySelector('.juz-pick-sub');
+      var tur = JUZ_TUR_COUNTS[jStr] || 0;
+
+      if (!covered && !selected) {
+        btn.classList.add('is-locked');
+        btn.classList.remove('is-selected');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.title = jStr + '. Cüz ham ezberi henüz tamamlanmadı';
+        if (sub) sub.textContent = 'Ham eksik';
+      } else {
+        btn.classList.remove('is-locked');
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        btn.title = jStr + '. Cüz tekrar (has) seç';
+        if (sub) {
+          if (selected) sub.textContent = (tur + 1) + '. tur seçildi';
+          else sub.textContent = tur > 0 ? (tur + '. tur') : 'Ham hazır';
+        }
+      }
+    });
+
+    if (hasSelectedBadge) {
+      var cnt = selectedHasJuzs.size;
+      hasSelectedBadge.hidden = cnt === 0;
+      hasSelectedBadge.textContent = cnt + ' cüz tekrar seçildi';
+    }
+  }
+
+  hasButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var jStr = btn.getAttribute('data-has-juz');
+      if (!isJuzCoveredNow(jStr) && !selectedHasJuzs.has(jStr)) {
+        return;
+      }
+      if (selectedHasJuzs.has(jStr)) selectedHasJuzs.delete(jStr);
+      else selectedHasJuzs.add(jStr);
+      syncFormsetFromSelectedSet();
+      refreshHasPickerLocks();
+    });
+  });
+
+  if (hamJuzSelect) {
+    hamJuzSelect.addEventListener('change', function () { updateHamPageBounds(true); });
+    updateHamPageBounds(false);
+  } else {
+    refreshHasPickerLocks();
+  }
+})();
 </script>
 {% endblock %}

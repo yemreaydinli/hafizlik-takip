@@ -1,67 +1,161 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block title %}Hafızlık haritası · {{ student.full_name }}{% endblock %}
 {% block content %}
-<a href="{% url 'students:detail' student.pk %}" class="back"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }}</a>
+<a href="{% url 'students:detail' student.pk %}" class="back">
+  <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }} profiline dön
+</a>
 <div class="page-head">
   <div>
     <h1 class="h1">Hafızlık haritası</h1>
-    <p class="sub">{{ student.full_name }} · %{{ summary.progress_percent }} tamamlandı</p>
+    <p class="sub">{{ student.full_name }} · 30 cüz ve 604 sayfa bazında ezber/tekrar durumu</p>
+  </div>
+  <a href="{% url 'lessons:create' student.pk %}?today=1" class="btn btn-primary">
+    <svg class="ic ic-sm"><use href="#i-plus"/></svg>Ders kaydı gir
+  </a>
+</div>
+
+<div class="stats-grid mb-6">
+  <div class="card stat">
+    <span class="stat-label">Genel ilerleme</span>
+    <div class="stat-value tone-ok">%{{ summary.progress_percent }}</div>
+    <div class="progress"><i style="width: {{ summary.progress_percent|unlocalize }}%"></i></div>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Pişmiş (has verilmiş)</span>
+    <div class="stat-value">{{ summary.completed }} <small>sayfa</small></div>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Tekrar bekleyen (ham)</span>
+    <div class="stat-value tone-warn">{{ summary.needs_revision }} <small>sayfa</small></div>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">Henüz çalışılmadı</span>
+    <div class="stat-value faint">{{ summary.not_studied }} <small>sayfa</small></div>
   </div>
 </div>
 
 <section class="card mb-6">
-  <div class="legend mb-4">
-    <span><i class="sw ok"></i>Tamamlandı</span>
-    <span><i class="sw mid"></i>Tekrar gerekiyor</span>
-    <span><i class="sw off"></i>Çalışılmadı</span>
+  <div class="row between row-wrap mb-4">
+    <div class="legend">
+      <span><i class="sw ok"></i>Tamamlandı (Has)</span>
+      <span><i class="sw mid"></i>Tekrar gerekiyor (Ham)</span>
+      <span><i class="sw off"></i>Çalışılmadı</span>
+    </div>
+    <span class="xs faint">İpucu: Aşağıdaki toplu aktarım aralığını hızlıca seçmek için bir cüze dokunabilirsiniz.</span>
   </div>
-  <div class="juz-map">
+  <div class="juz-map" id="interactive-juz-map">
     {% for juz in juz_map %}
-      <div title="{{ juz.juz_number }}. cüz — Sayfa {{ juz.page_range }} — %{{ juz.progress_percent }} tamamlandı" class="jz {% if juz.status == 'green' %}ok{% elif juz.status == 'yellow' %}mid{% else %}off{% endif %}">
+      <button type="button"
+              data-map-juz="{{ juz.juz_number }}"
+              title="{{ juz.juz_number }}. cüz — Sayfa {{ juz.page_range }} — %{{ juz.progress_percent }} tamamlandı"
+              class="jz {% if juz.status == 'green' %}ok{% elif juz.status == 'yellow' %}mid{% else %}off{% endif %}"
+              style="border:0;cursor:pointer;touch-action:manipulation">
         <b>{{ juz.juz_number }}. cüz</b>
         <span>Sf. {{ juz.page_range }}</span>
         {% if juz.tur_count > 0 %}<em>{{ juz.tur_count }}. tur</em>{% endif %}
-      </div>
+      </button>
     {% endfor %}
   </div>
 </section>
 
-<form method="post" class="card card-medium">
+<form method="post" class="card card-wide" id="bulk-transfer-section">
   {% csrf_token %}
-  <div class="card-head" style="margin-bottom:6px"><h2 class="h2"><svg class="ic"><use href="#i-download"/></svg>Başlangıç durumunu aktar</h2></div>
-  <p class="small muted" style="margin-bottom:18px">
-    Öğrenci sisteme kaydedilmeden <strong>önce</strong> ezberlediği veya tekrar ettiği cüzleri toplu işaretleyin.
-    Aksi halde tahmin motoru bu cüzleri çalışılmamış sayar ve bitiş tarihini olduğundan uzak gösterir.
-  </p>
-  <div class="field-grid two">
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-download"/></svg></span>
+      <div>
+        <h2 class="h2">Başlangıç durumunu toplu aktar</h2>
+        <p class="help">Öğrenci sisteme kaydedilmeden <strong>önce</strong> ezberlediği veya pişirdiği cüz aralığını tek seferde işaretleyin.</p>
+      </div>
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="start_juz">Başlangıç cüzü</label>
+        <select name="start_juz" id="start_juz" required class="input">
+          {% for juz in juz_map %}<option value="{{ juz.juz_number }}">{{ juz.juz_number }}. cüz</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="end_juz">Bitiş cüzü</label>
+        <select name="end_juz" id="end_juz" required class="input">
+          {% for juz in juz_map %}<option value="{{ juz.juz_number }}">{{ juz.juz_number }}. cüz</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
     <div class="field">
-      <label class="label" for="start_juz">Başlangıç cüzü</label>
-      <select name="start_juz" id="start_juz" required class="input">
-        {% for juz in juz_map %}<option value="{{ juz.juz_number }}">{{ juz.juz_number }}. cüz</option>{% endfor %}
-      </select>
+      <label class="label">Uygulanacak durum</label>
+      <input type="hidden" name="status" id="bulk-status-input" value="green">
+      <div class="option-cards three" role="radiogroup" aria-label="Cüz durumu">
+        <button type="button" class="option-card is-selected" data-bulk-status="green">
+          <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-check-circle"/></svg></span>
+          <div>
+            <div class="option-card-title">Tamamlandı</div>
+            <div class="option-card-desc">Ezberlenmiş ve en az 1 kez tekrar (has) verilmiş.</div>
+          </div>
+        </button>
+
+        <button type="button" class="option-card" data-bulk-status="yellow">
+          <span class="chip-ic warn"><svg class="ic ic-sm"><use href="#i-clock"/></svg></span>
+          <div>
+            <div class="option-card-title">Tekrar gerekiyor</div>
+            <div class="option-card-desc">Ham ezberi bitmiş ancak has tekrarı henüz verilmemiş.</div>
+          </div>
+        </button>
+
+        <button type="button" class="option-card" data-bulk-status="gray">
+          <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-repeat"/></svg></span>
+          <div>
+            <div class="option-card-title">Sıfırla</div>
+            <div class="option-card-desc">Seçilen cüz aralığını çalışılmadı (gri) durumuna döndürür.</div>
+          </div>
+        </button>
+      </div>
     </div>
-    <div class="field">
-      <label class="label" for="end_juz">Bitiş cüzü</label>
-      <select name="end_juz" id="end_juz" required class="input">
-        {% for juz in juz_map %}<option value="{{ juz.juz_number }}">{{ juz.juz_number }}. cüz</option>{% endfor %}
-      </select>
+
+    <div class="actions actions-stack">
+      <button type="submit" class="btn btn-primary">
+        <svg class="ic ic-sm"><use href="#i-check"/></svg>Seçilen cüz aralığına uygula
+      </button>
     </div>
-    <div class="field md-span-2">
-      <label class="label" for="status">Durum</label>
-      <select name="status" id="status" class="input">
-        {% for value, label in status_choices %}
-          {% if value != 'gray' %}<option value="{{ value }}">{{ label }}</option>{% endif %}
-        {% endfor %}
-        <option value="gray">Çalışılmadı (sıfırla)</option>
-      </select>
-    </div>
-  </div>
-  <div class="actions actions-stack" style="margin-top:22px">
-    <button type="submit" class="btn btn-primary">Uygula</button>
-  </div>
-  <p class="help" style="margin-top:14px">
-    Örnek: Öğrenci sistemi kullanmadan önce 15 cüz ezberlemiş ve düzenli tekrar ediyorsa 1–15. cüz aralığını “Tamamlandı” yapın.
-    Ezberlemiş ama tekrarı oturmamışsa “Tekrar gerekiyor” seçin.
-  </p>
+  </section>
 </form>
+
+<script>
+(function () {
+  var startSel = document.getElementById('start_juz');
+  var endSel = document.getElementById('end_juz');
+  var statusInput = document.getElementById('bulk-status-input');
+  var statusCards = document.querySelectorAll('[data-bulk-status]');
+  var awaitingEnd = false;
+
+  statusCards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      statusCards.forEach(function (c) { c.classList.remove('is-selected'); });
+      card.classList.add('is-selected');
+      if (statusInput) statusInput.value = card.getAttribute('data-bulk-status');
+    });
+  });
+
+  document.querySelectorAll('[data-map-juz]').forEach(function (tile) {
+    tile.addEventListener('click', function () {
+      var j = parseInt(tile.getAttribute('data-map-juz'), 10);
+      if (!startSel || !endSel) return;
+      if (!awaitingEnd) {
+        startSel.value = String(j);
+        endSel.value = String(j);
+        awaitingEnd = true;
+      } else {
+        var s = parseInt(startSel.value, 10);
+        startSel.value = String(Math.min(s, j));
+        endSel.value = String(Math.max(s, j));
+        awaitingEnd = false;
+      }
+      document.getElementById('bulk-transfer-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+})();
+</script>
 {% endblock %}

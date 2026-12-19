@@ -2,48 +2,131 @@
 {% block title %}Öğrenciler · Hafızlık Takip{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1 class="h1">Öğrenciler</h1><p class="sub">Kayıtlı öğrencileri ara, filtrele ve yönet.</p></div>
-  <a href="{% url 'students:create' %}" class="btn btn-primary"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Yeni öğrenci</a>
+  <div>
+    <h1 class="h1">Öğrenciler</h1>
+    <p class="sub">Kayıtlı öğrencileri anında arayın, duruma göre süzün ve yönetin.</p>
+  </div>
+  <a href="{% url 'students:create' %}" class="btn btn-primary">
+    <svg class="ic ic-sm"><use href="#i-plus"/></svg>Yeni öğrenci
+  </a>
 </div>
 
-<form method="get" class="row row-wrap mb-4">
+<form method="get" id="student-filter-form" class="filter-bar" role="search">
   <div class="search">
     <svg class="ic"><use href="#i-search"/></svg>
-    <input type="search" name="q" value="{{ query }}" placeholder="İsim veya telefon ara" class="input" aria-label="Ara">
+    <input type="search" name="q" id="student-q" value="{{ query }}" placeholder="İsim veya telefon ile anında ara..." class="input" autocomplete="off" aria-label="Öğrenci ara">
   </div>
-  <select name="status" class="input" style="width:auto;min-width:160px" aria-label="Durum">
-    <option value="">Tüm durumlar</option>
+  <input type="hidden" name="status" id="student-status-input" value="{{ current_status }}">
+  <div class="chip-row" role="group" aria-label="Aktiflik durumu filtresi">
+    <button type="button" class="choice-chip {% if not current_status %}is-active{% endif %}" data-status-val="">Tümü</button>
     {% for value, label in status_choices %}
-      <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>
+      <button type="button" class="choice-chip {% if value == current_status %}is-active{% endif %}" data-status-val="{{ value }}">{{ label }}</button>
     {% endfor %}
-  </select>
-  <button class="btn btn-secondary">Filtrele</button>
+  </div>
 </form>
 
-<div class="card card-flush">
-  <table class="rtable">
-    <thead><tr><th>Ad soyad</th><th>Başlangıç</th><th>Durum</th><th>Öğretici</th><th></th></tr></thead>
-    <tbody>
-      {% for s in students %}
-      <tr>
-        <td class="col-title"><a href="{% url 'students:detail' s.pk %}" class="name"><span class="avatar avatar-sm">{{ s.full_name|slice:":1" }}</span>{{ s.full_name }}</a></td>
-        <td data-label="Başlangıç">{{ s.start_date|date:"d.m.Y" }}</td>
-        <td data-label="Durum">
-          {% if s.status == 'active' %}<span class="badge badge-ok">Aktif</span>
-          {% elif s.status == 'paused' %}<span class="badge badge-warn">Ara verdi</span>
-          {% else %}<span class="badge badge-info">Tamamladı</span>{% endif %}
-        </td>
-        <td data-label="Öğretici">{{ s.teacher.get_full_name|default:s.teacher.username }}</td>
-        <td class="col-actions">
-          <a href="{% url 'students:update' s.pk %}" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
-          <a href="{% url 'students:delete' s.pk %}" class="btn btn-ghost btn-sm danger"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Sil</a>
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="5" class="empty-cell">Kayıtlı öğrenci bulunamadı.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div id="students-results">
+  <div class="card card-flush">
+    <table class="rtable">
+      <thead>
+        <tr><th>Ad soyad</th><th>Başlangıç</th><th>Durum</th><th>Öğretici</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td class="col-title">
+            <a href="{% url 'students:detail' s.pk %}" class="name">
+              <span class="avatar avatar-sm">{{ s.full_name|slice:":1" }}</span>{{ s.full_name }}
+            </a>
+          </td>
+          <td data-label="Başlangıç">{{ s.start_date|date:"d.m.Y" }}</td>
+          <td data-label="Durum">
+            {% if s.status == 'active' %}<span class="badge badge-ok">Aktif</span>
+            {% elif s.status == 'paused' %}<span class="badge badge-warn">Ara verdi</span>
+            {% else %}<span class="badge badge-info">Tamamladı</span>{% endif %}
+          </td>
+          <td data-label="Öğretici">{{ s.teacher.get_full_name|default:s.teacher.username }}</td>
+          <td class="col-actions">
+            <a href="{% url 'lessons:create' s.pk %}?today=1" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Ders</a>
+            <a href="{% url 'students:update' s.pk %}" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
+            <a href="{% url 'students:delete' s.pk %}" class="btn btn-ghost btn-sm danger"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Sil</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="empty-cell">
+            {% if query or current_status %}
+              Seçilen filtreye uygun öğrenci bulunamadı.
+            {% else %}
+              Henüz kayıtlı öğrenci bulunmuyor.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pager.html" %}
 </div>
-{% include "partials/pager.html" %}
+
+<script>
+(function () {
+  var form = document.getElementById('student-filter-form');
+  var qInput = document.getElementById('student-q');
+  var statusInput = document.getElementById('student-status-input');
+  var statusChips = document.querySelectorAll('[data-status-val]');
+  var resultsBox = document.getElementById('students-results');
+  var timer = null;
+  var controller = null;
+
+  function applyLiveFilter() {
+    if (!form || !resultsBox) return;
+    var params = new URLSearchParams(new FormData(form));
+    Array.from(params.keys()).forEach(function (k) { if (!params.get(k)) params.delete(k); });
+    var qs = params.toString();
+    var url = window.location.pathname + (qs ? ('?' + qs) : '');
+
+    if (controller) controller.abort();
+    controller = new AbortController();
+
+    fetch(url, { signal: controller.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var nextResults = doc.getElementById('students-results');
+        if (nextResults) {
+          resultsBox.innerHTML = nextResults.innerHTML;
+          window.history.replaceState(null, '', url);
+        }
+      })
+      .catch(function (err) {
+        if (err && err.name !== 'AbortError') form.submit();
+      });
+  }
+
+  statusChips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      statusChips.forEach(function (c) { c.classList.remove('is-active'); });
+      chip.classList.add('is-active');
+      if (statusInput) statusInput.value = chip.getAttribute('data-status-val');
+      applyLiveFilter();
+    });
+  });
+
+  if (qInput) {
+    qInput.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(applyLiveFilter, 220);
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearTimeout(timer);
+      applyLiveFilter();
+    });
+  }
+})();
+</script>
 {% endblock %}

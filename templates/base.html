@@ -37,7 +37,6 @@
       {% if user.is_admin_role %}
       <p class="nav-label">Yönetim</p>
       <a href="{% url 'accounts:teacher_list' %}" class="nav-item {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}"><svg class="ic"><use href="#i-user"/></svg>Öğreticiler</a>
-      <a href="{% url 'core:settings' %}" class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><svg class="ic"><use href="#i-lock"/></svg>Giriş ayarları{% if password_login_enabled is False %}<span class="badge badge-warn nodot" style="margin-left:auto;font-size:10px;padding:1px 7px">Şifresiz</span>{% endif %}</a>
       <a href="{% url 'core:backup' %}" class="nav-item {% if request.resolver_match.url_name == 'backup' %}active{% endif %}"><svg class="ic"><use href="#i-download"/></svg>Yedekleme{% if backup_warning %}<span class="count">!</span>{% endif %}</a>
       <a href="/admin/" class="nav-item"><svg class="ic"><use href="#i-sliders"/></svg>Yönetim paneli</a>
       {% endif %}
@@ -120,7 +119,6 @@
     <a href="{% url 'reports:index' %}" class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>Raporlar</a>
     {% if user.is_admin_role %}
     <a href="{% url 'accounts:teacher_list' %}" class="nav-item {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}"><svg class="ic"><use href="#i-user"/></svg>Öğreticiler</a>
-    <a href="{% url 'core:settings' %}" class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><svg class="ic"><use href="#i-lock"/></svg>Giriş ayarları{% if password_login_enabled is False %}<span class="badge badge-warn nodot" style="margin-left:auto;font-size:10px;padding:1px 7px">Şifresiz</span>{% endif %}</a>
     <a href="{% url 'core:backup' %}" class="nav-item {% if request.resolver_match.url_name == 'backup' %}active{% endif %}"><svg class="ic"><use href="#i-download"/></svg>Yedekleme{% if backup_warning %}<span class="count">!</span>{% endif %}</a>
     <a href="/admin/" class="nav-item"><svg class="ic"><use href="#i-sliders"/></svg>Yönetim paneli</a>
     {% endif %}

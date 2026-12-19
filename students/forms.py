@@ -1,5 +1,6 @@
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 from core.widgets import ISODateInput
 from .models import Student
 from accounts.models import User
@@ -32,6 +33,8 @@ class StudentForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+        if not (self.instance and self.instance.pk) and not self.is_bound:
+            self.fields["start_date"].initial = timezone.localdate()
         # Sadece yöneticiler öğretici atayabilir; öğreticiler bu alanı görmez.
         if not self.user or not self.user.is_admin_role:
             self.fields.pop("teacher", None)

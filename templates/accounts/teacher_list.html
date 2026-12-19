@@ -2,20 +2,51 @@
 {% block title %}Öğreticiler · Hafızlık Takip{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1 class="h1">Öğreticiler</h1><p class="sub">Hafız yetiştiricilerini yönetin.</p></div>
-  <a href="{% url 'accounts:teacher_create' %}" class="btn btn-primary"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Yeni öğretici</a>
+  <div>
+    <h1 class="h1">Öğreticiler</h1>
+    <p class="sub">Hafız yetiştiricisi hesaplarını anında arayın ve yönetin.</p>
+  </div>
+  <a href="{% url 'accounts:teacher_create' %}" class="btn btn-primary">
+    <svg class="ic ic-sm"><use href="#i-plus"/></svg>Yeni öğretici
+  </a>
 </div>
+
+{% if teachers %}
+<div class="filter-bar">
+  <div class="search">
+    <svg class="ic"><use href="#i-search"/></svg>
+    <input type="search" id="teacher-search" class="input" placeholder="İsim, kullanıcı adı veya telefon ara..." autocomplete="off" aria-label="Öğretici ara">
+  </div>
+  <div class="chip-row" role="tablist" aria-label="Hesap durumu">
+    <button type="button" class="choice-chip is-active" data-tc-filter="all">Tümü ({{ teachers|length }})</button>
+    <button type="button" class="choice-chip" data-tc-filter="active">Aktif</button>
+    <button type="button" class="choice-chip" data-tc-filter="passive">Pasif</button>
+  </div>
+</div>
+{% endif %}
+
 <div class="card card-flush">
-  <table class="rtable">
-    <thead><tr><th>Ad soyad</th><th>Kullanıcı adı</th><th>E-posta</th><th>Telefon</th><th>Durum</th><th></th></tr></thead>
+  <table class="rtable" id="teacher-table">
+    <thead>
+      <tr><th>Ad soyad</th><th>Kullanıcı adı</th><th>E-posta</th><th>Telefon</th><th>Durum</th><th></th></tr>
+    </thead>
     <tbody>
       {% for teacher in teachers %}
-      <tr>
-        <td class="col-title"><span class="name"><span class="avatar avatar-sm">{{ teacher.get_full_name|default:teacher.username|slice:":1" }}</span>{{ teacher.get_full_name|default:"-" }}</span></td>
+      <tr data-tc-row="1"
+          data-tc-text="{{ teacher.get_full_name|lower }} {{ teacher.username|lower }} {{ teacher.phone|lower }} {{ teacher.email|lower }}"
+          data-tc-state="{% if teacher.is_active %}active{% else %}passive{% endif %}">
+        <td class="col-title">
+          <span class="name">
+            <span class="avatar avatar-sm">{{ teacher.get_full_name|default:teacher.username|slice:":1" }}</span>
+            {{ teacher.get_full_name|default:"-" }}
+          </span>
+        </td>
         <td data-label="Kullanıcı adı">{{ teacher.username }}</td>
         <td data-label="E-posta">{{ teacher.email|default:"-" }}</td>
         <td data-label="Telefon">{{ teacher.phone|default:"-" }}</td>
-        <td data-label="Durum">{% if teacher.is_active %}<span class="badge badge-ok">Aktif</span>{% else %}<span class="badge">Pasif</span>{% endif %}</td>
+        <td data-label="Durum">
+          {% if teacher.is_active %}<span class="badge badge-ok">Aktif</span>{% else %}<span class="badge">Pasif</span>{% endif %}
+        </td>
         <td class="col-actions">
           <a href="{% url 'accounts:teacher_update' teacher.pk %}" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
           <a href="{% url 'accounts:teacher_delete' teacher.pk %}" class="btn btn-ghost btn-sm danger"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Sil</a>
@@ -26,5 +57,41 @@
       {% endfor %}
     </tbody>
   </table>
+  <div class="empty" id="teacher-filter-empty" hidden>Aramanızla eşleşen öğretici bulunamadı.</div>
 </div>
+
+{% if teachers %}
+<script>
+(function () {
+  var qInput = document.getElementById('teacher-search');
+  var chips = document.querySelectorAll('[data-tc-filter]');
+  var rows = document.querySelectorAll('[data-tc-row]');
+  var emptyBox = document.getElementById('teacher-filter-empty');
+  var state = 'all';
+
+  function filterRows() {
+    var q = (qInput ? qInput.value : '').trim().toLocaleLowerCase('tr-TR');
+    var shown = 0;
+    rows.forEach(function (row) {
+      var txt = (row.getAttribute('data-tc-text') || '').toLocaleLowerCase('tr-TR');
+      var st = row.getAttribute('data-tc-state');
+      var ok = (!q || txt.indexOf(q) !== -1) && (state === 'all' || st === state);
+      row.style.display = ok ? '' : 'none';
+      if (ok) shown += 1;
+    });
+    if (emptyBox) emptyBox.hidden = shown > 0;
+  }
+
+  if (qInput) qInput.addEventListener('input', filterRows);
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () {
+      chips.forEach(function (x) { x.classList.remove('is-active'); });
+      c.classList.add('is-active');
+      state = c.getAttribute('data-tc-filter');
+      filterRows();
+    });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -1,55 +1,93 @@
 {% extends "base.html" %}
-{% block title %}Tahmin · {{ student.full_name }}{% endblock %}
+{% block title %}Tahmin detayı · {{ student.full_name }}{% endblock %}
 {% block content %}
-<a href="{% url 'students:detail' student.pk %}" class="back"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }}</a>
+<a href="{% url 'students:detail' student.pk %}" class="back">
+  <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{{ student.full_name }} profiline dön
+</a>
 <div class="page-head">
-  <div><h1 class="h1">Tahmini bitiş tarihi</h1><p class="sub">{{ student.full_name }}</p></div>
+  <div>
+    <h1 class="h1">Akıllı ilerleme tahmini</h1>
+    <p class="sub">{{ student.full_name }} · İki fazlı (Ham + Has) bitiş projeksiyonu</p>
+  </div>
+  <a href="{% url 'lessons:create' student.pk %}?today=1" class="btn btn-primary">
+    <svg class="ic ic-sm"><use href="#i-plus"/></svg>Ders kaydı gir
+  </a>
 </div>
 
 {% if prediction and prediction.estimated_completion_date %}
 <div class="stats-grid mb-6">
   <div class="card stat card-accent">
-    <span class="stat-label">Tahmini bitiş</span>
+    <div class="stat-top"><span class="stat-label">Tahmini bitiş</span><span class="chip-ic"><svg class="ic ic-sm"><use href="#i-flag"/></svg></span></div>
     <div class="stat-value" style="font-size:24px">{{ prediction.estimated_completion_date|date:"d.m.Y" }}</div>
+    <div class="stat-note">Son hesaplama: {{ prediction.calculated_date|date:"d.m.Y" }}</div>
   </div>
   <div class="card stat">
-    <span class="stat-label">Kalan gün</span>
+    <span class="stat-label">Tahmini kalan süre</span>
     <div class="stat-value">{{ prediction.estimated_remaining_days }} <small>gün</small></div>
+    <div class="stat-note">Yöntem: {{ prediction.get_method_used_display }}</div>
   </div>
   <div class="card stat">
-    <span class="stat-label">Kalan sayfa (has)</span>
+    <span class="stat-label">Pişmeyi bekleyen (Has)</span>
     <div class="stat-value">{{ prediction.remaining_pages }} <small>sayfa</small></div>
-    <div class="stat-note">≈ {{ remaining_juz }} cüz</div>
+    <div class="stat-note">≈ {{ remaining_juz }} cüz kaldı</div>
   </div>
   <div class="card stat">
-    <span class="stat-label">Güven seviyesi</span>
-    <div class="stat-value {% if prediction.confidence_level == 'high' %}tone-ok{% elif prediction.confidence_level == 'medium' %}tone-warn{% else %}tone-danger{% endif %}" style="font-size:22px">{{ prediction.get_confidence_level_display }}</div>
+    <span class="stat-label">Tahmin güveni</span>
+    <div class="stat-value {% if prediction.confidence_level == 'high' %}tone-ok{% elif prediction.confidence_level == 'medium' %}tone-warn{% else %}tone-danger{% endif %}" style="font-size:22px">
+      {{ prediction.get_confidence_level_display }}
+    </div>
+    <div class="stat-note">Veri tutarlılığına göre</div>
   </div>
 </div>
 
 <div class="grid cols-md-2 mb-6">
-  <div class="card stat">
-    <span class="stat-label">Ham (yeni ezber) · kalan / günlük hız</span>
-    <div class="stat-value" style="font-size:22px">{{ prediction.remaining_ham_pages }} <small>sayfa · {{ prediction.ham_daily_pace }} sayfa/gün</small></div>
-  </div>
-  <div class="card stat">
-    <span class="stat-label">Has (pişirme) · kalan / günlük hız</span>
-    <div class="stat-value" style="font-size:22px">{{ prediction.remaining_has_pages }} <small>sayfa · {{ prediction.has_daily_pace }} sayfa/gün</small></div>
-  </div>
+  <section class="card stack-sm" style="{% if prediction.bottleneck_phase == 'ham' %}border-color:var(--warn){% endif %}">
+    <div class="row between">
+      <div class="row" style="gap:8px">
+        <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-book"/></svg></span>
+        <h2 class="h2">1. Ham (Yeni Ezber) Hattı</h2>
+      </div>
+      {% if prediction.bottleneck_phase == 'ham' %}
+        <span class="badge badge-warn">Belirleyici darboğaz</span>
+      {% endif %}
+    </div>
+    <dl class="kv mt-2">
+      <dt>Kalan ham sayfa</dt><dd>{{ prediction.remaining_ham_pages }} sayfa</dd>
+      <dt>Günlük etkin ham hızı</dt><dd>{{ prediction.ham_daily_pace }} sayfa / gün</dd>
+    </dl>
+  </section>
+
+  <section class="card stack-sm" style="{% if prediction.bottleneck_phase == 'has' %}border-color:var(--warn){% endif %}">
+    <div class="row between">
+      <div class="row" style="gap:8px">
+        <span class="chip-ic warn"><svg class="ic ic-sm"><use href="#i-repeat"/></svg></span>
+        <h2 class="h2">2. Has (Pişirme / Tekrar) Hattı</h2>
+      </div>
+      {% if prediction.bottleneck_phase == 'has' %}
+        <span class="badge badge-warn">Belirleyici darboğaz</span>
+      {% endif %}
+    </div>
+    <dl class="kv mt-2">
+      <dt>Kalan has sayfa</dt><dd>{{ prediction.remaining_has_pages }} sayfa</dd>
+      <dt>Günlük etkin has hızı</dt><dd>{{ prediction.has_daily_pace }} sayfa / gün</dd>
+    </dl>
+  </section>
 </div>
-<p class="small muted mb-6">
-  Yöntem: <strong>{{ prediction.get_method_used_display }}</strong> ·
-  Belirleyici faz: <strong>{% if prediction.bottleneck_phase %}{{ prediction.get_bottleneck_phase_display }}{% else %}-{% endif %}</strong> ·
-  Son hesaplama: {{ prediction.calculated_date|date:"d.m.Y" }}
-</p>
 {% else %}
-<div class="alert alert-warn mb-6"><svg class="ic"><use href="#i-alert"/></svg><div>Tahmin için henüz yeterli ders kaydı yok veya öğrenci hafızlığını tamamlamış olabilir.</div></div>
+<div class="alert alert-warn mb-6">
+  <svg class="ic"><use href="#i-alert"/></svg>
+  <div>Tahmin üretilebilmesi için henüz yeterli ders/tekrar kaydı bulunmuyor veya öğrenci hafızlığını tamamlamış durumda.</div>
+</div>
 {% endif %}
 
 <section class="card card-flush">
-  <div class="card-head" style="margin:0;padding:18px 18px 14px"><h2 class="h2"><svg class="ic"><use href="#i-clock"/></svg>Tahmin geçmişi</h2></div>
+  <div class="card-head" style="margin:0;padding:18px 18px 14px">
+    <h2 class="h2"><svg class="ic"><use href="#i-clock"/></svg>Tahmin geçmişi</h2>
+  </div>
   <table class="rtable">
-    <thead><tr><th>Hesaplama tarihi</th><th>Tahmini bitiş</th><th>Kalan gün</th><th>Yöntem</th><th>Güven</th></tr></thead>
+    <thead>
+      <tr><th>Hesaplama tarihi</th><th>Tahmini bitiş</th><th>Kalan gün</th><th>Yöntem</th><th>Güven</th></tr>
+    </thead>
     <tbody>
       {% for p in history %}
       <tr>
@@ -57,10 +95,18 @@
         <td data-label="Tahmini bitiş">{{ p.estimated_completion_date|date:"d.m.Y"|default:"-" }}</td>
         <td data-label="Kalan gün">{{ p.estimated_remaining_days|default:"-" }}</td>
         <td data-label="Yöntem">{{ p.get_method_used_display }}</td>
-        <td data-label="Güven">{{ p.get_confidence_level_display }}</td>
+        <td data-label="Güven">
+          {% if p.confidence_level == 'high' %}
+            <span class="badge badge-ok">{{ p.get_confidence_level_display }}</span>
+          {% elif p.confidence_level == 'medium' %}
+            <span class="badge badge-warn">{{ p.get_confidence_level_display }}</span>
+          {% else %}
+            <span class="badge badge-danger">{{ p.get_confidence_level_display }}</span>
+          {% endif %}
+        </td>
       </tr>
       {% empty %}
-      <tr><td colspan="5" class="empty-cell">Tahmin geçmişi yok.</td></tr>
+      <tr><td colspan="5" class="empty-cell">Henüz tahmin geçmişi oluşmadı.</td></tr>
       {% endfor %}
     </tbody>
   </table>

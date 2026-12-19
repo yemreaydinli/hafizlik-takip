@@ -6,7 +6,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 
-from .forms import StyledAuthenticationForm, TeacherCreateForm
+from .forms import StyledAuthenticationForm, TeacherCreateForm, TeacherUpdateForm
 from .models import User
 
 
@@ -58,7 +58,7 @@ class TeacherCreateView(AdminRequiredMixin, CreateView):
 
 class TeacherUpdateView(AdminRequiredMixin, UpdateView):
     model = User
-    fields = ["first_name", "last_name", "email", "phone", "is_active"]
+    form_class = TeacherUpdateForm
     template_name = "accounts/teacher_form.html"
     success_url = reverse_lazy("accounts:teacher_list")
 

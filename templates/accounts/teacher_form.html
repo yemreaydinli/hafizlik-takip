@@ -1,16 +1,148 @@
 {% extends "base.html" %}
-{% block title %}Öğretici · Hafızlık Takip{% endblock %}
+{% block title %}{% if object %}Öğreticiyi düzenle{% else %}Yeni öğretici{% endif %} · Hafızlık Takip{% endblock %}
 {% block content %}
-<a href="{% url 'accounts:teacher_list' %}" class="back"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>Öğreticiler</a>
-<div class="page-head"><h1 class="h1">{% if object %}Öğreticiyi düzenle{% else %}Yeni öğretici{% endif %}</h1></div>
-<form method="post" class="card card-narrow stack">
-  {% csrf_token %}
-  {% for field in form %}
-    {% include "partials/field.html" with field=field %}
-  {% endfor %}
-  <div class="actions actions-stack">
-    <a href="{% url 'accounts:teacher_list' %}" class="btn btn-ghost">Vazgeç</a>
-    <button type="submit" class="btn btn-primary">Kaydet</button>
+<a href="{% url 'accounts:teacher_list' %}" class="back">
+  <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>Öğreticiler
+</a>
+
+<div class="card card-medium mb-4" style="padding:16px 20px">
+  <div class="row between row-wrap">
+    <div class="row" style="gap:14px">
+      <span class="avatar" id="teacher-live-avatar" style="width:46px;height:46px;font-size:18px">
+        {% if object %}{{ object.get_full_name|default:object.username|slice:":1" }}{% else %}+{% endif %}
+      </span>
+      <div>
+        <h1 class="h2" style="font-size:19px">{% if object %}Öğretici bilgilerini düzenle{% else %}Yeni öğretici hesabı{% endif %}</h1>
+        <p class="small muted">
+          {% if object %}{{ object.username }} kullanıcı adlı öğreticinin bilgilerini güncelleyin.{% else %}Kendi öğrencilerini takip edecek yeni bir hafız yetiştiricisi ekleyin.{% endif %}
+        </p>
+      </div>
+    </div>
+    {% if object %}
+      <a href="{% url 'accounts:teacher_delete' object.pk %}" class="btn btn-ghost btn-sm danger">
+        <svg class="ic ic-sm"><use href="#i-trash"/></svg>Hesabı sil
+      </a>
+    {% endif %}
   </div>
+</div>
+
+<form method="post" class="card card-medium">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger mb-4" role="alert">
+      <svg class="ic"><use href="#i-alert"/></svg>
+      <div>{{ form.non_field_errors|join:", " }}</div>
+    </div>
+  {% endif %}
+
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-user"/></svg></span>
+      <div>
+        <h2 class="h2">Kimlik ve iletişim bilgileri</h2>
+        <p class="help">Raporlarda ve öğrenci kartlarında görünecek ad ve iletişim bilgileri.</p>
+      </div>
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}<p class="err">{{ form.first_name.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="label" for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}<p class="err">{{ form.last_name.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.email.id_for_label }}">{{ form.email.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+        {{ form.email }}
+        {% if form.email.errors %}<p class="err">{{ form.email.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="label" for="{{ form.phone.id_for_label }}">{{ form.phone.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+        {{ form.phone }}
+        {% if form.phone.errors %}<p class="err">{{ form.phone.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if form.username %}
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-lock"/></svg></span>
+      <div>
+        <h2 class="h2">Giriş bilgileri</h2>
+        <p class="help">Öğreticinin sisteme giriş yaparken kullanacağı kullanıcı adı ve şifre.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+      {{ form.username }}
+      <p class="help">Yalnızca harf, rakam ve <code>@ . + - _</code> karakterlerini kullanın.</p>
+      {% if form.username.errors %}<p class="err">{{ form.username.errors|join:", " }}</p>{% endif %}
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+        {{ form.password1 }}
+        {% if form.password1.errors %}<p class="err">{{ form.password1.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="label" for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+        {{ form.password2 }}
+        {% if form.password2.errors %}<p class="err">{{ form.password2.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if form.is_active %}
+  <section class="form-section">
+    <label class="toggle-card {% if form.is_active.value %}is-checked{% endif %}" id="teacher-active-card" for="{{ form.is_active.id_for_label }}">
+      {{ form.is_active }}
+      <div class="grow">
+        <p class="strong small">Hesap aktif (sisteme giriş yapabilir)</p>
+        <p class="help">İşareti kaldırırsanız öğreticinin geçmiş kayıtları silinmez ancak sisteme giriş yapamaz.</p>
+      </div>
+    </label>
+  </section>
+  {% endif %}
+
+  <section class="form-section">
+    <div class="actions actions-stack">
+      <a href="{% url 'accounts:teacher_list' %}" class="btn btn-secondary">Vazgeç</a>
+      <button type="submit" class="btn btn-primary">
+        <svg class="ic ic-sm"><use href="#i-check"/></svg>{% if object %}Değişiklikleri kaydet{% else %}Öğreticiyi oluştur{% endif %}
+      </button>
+    </div>
+  </section>
 </form>
+
+<script>
+(function () {
+  var firstInput = document.getElementById('{{ form.first_name.id_for_label }}');
+  var avatarEl = document.getElementById('teacher-live-avatar');
+  if (firstInput && avatarEl) {
+    firstInput.addEventListener('input', function () {
+      var v = firstInput.value.trim();
+      if (v) avatarEl.textContent = v.charAt(0).toLocaleUpperCase('tr-TR');
+    });
+  }
+  var activeChk = document.getElementById('{% if form.is_active %}{{ form.is_active.id_for_label }}{% endif %}');
+  var activeCard = document.getElementById('teacher-active-card');
+  if (activeChk && activeCard) {
+    activeChk.addEventListener('change', function () {
+      activeCard.classList.toggle('is-checked', activeChk.checked);
+    });
+  }
+})();
+</script>
 {% endblock %}

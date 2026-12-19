@@ -2,14 +2,27 @@
 {% block title %}Uyarılar · Hafızlık Takip{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1 class="h1">Uyarılar</h1><p class="sub">Duraklama, devamsızlık ve hedef sapması bildirimleri.</p></div>
+  <div>
+    <h1 class="h1">Uyarılar</h1>
+    <p class="sub">Duraklama, ardışık devamsızlık, performans düşüşü ve hedef sapması bildirimleri.</p>
+  </div>
   {% if unread_total %}
   <form method="post" action="{% url 'notifications:mark_all_read' %}">
     {% csrf_token %}
-    <button type="submit" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-check-circle"/></svg>Tümünü okundu yap ({{ unread_total }})</button>
+    <button type="submit" class="btn btn-secondary btn-sm">
+      <svg class="ic ic-sm"><use href="#i-check-circle"/></svg>Tümünü okundu yap ({{ unread_total }})
+    </button>
   </form>
   {% endif %}
 </div>
+
+<div class="filter-bar">
+  <div class="chip-row" role="tablist" aria-label="Bildirim filtresi">
+    <a href="{% url 'notifications:list' %}" class="choice-chip {% if not current_filter %}is-active{% endif %}">Tümü ({{ all_total }})</a>
+    <a href="{% url 'notifications:list' %}?filter=unread" class="choice-chip {% if current_filter == 'unread' %}is-active{% endif %}">Okunmamış ({{ unread_total }})</a>
+  </div>
+</div>
+
 <div class="card card-flush">
   {% if notifications %}
   <div class="list" style="padding:0 18px">
@@ -36,7 +49,10 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty" style="padding:56px 16px"><span class="chip-ic ok"><svg class="ic"><use href="#i-check-circle"/></svg></span>Bildirim yok. Her şey yolunda.</div>
+  <div class="empty" style="padding:56px 16px">
+    <span class="chip-ic ok"><svg class="ic"><use href="#i-check-circle"/></svg></span>
+    {% if current_filter == 'unread' %}Okunmamış bildirim kalmadı.{% else %}Bildirim yok. Her şey yolunda.{% endif %}
+  </div>
   {% endif %}
 </div>
 {% include "partials/pager.html" %}

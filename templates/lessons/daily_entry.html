@@ -4,24 +4,116 @@
 <div class="page-head">
   <div>
     <h1 class="h1">Bugünkü ders girişi</h1>
-    <p class="sub">{{ today|date:"d.m.Y" }} için öğrenci seçin; ham veya has (tekrar) dersini girin.</p>
+    <p class="sub">{{ today|date:"d F Y, l" }} · Öğrenciye dokunarak ders kaydını hemen açın.</p>
+  </div>
+  {% if student_entries %}
+  <div class="row" style="gap:8px">
+    <span class="badge badge-ok">{{ done_count }} girildi</span>
+    <span class="badge {% if pending_count %}badge-warn{% endif %}">{{ pending_count }} bekliyor</span>
+  </div>
+  {% endif %}
+</div>
+
+{% if student_entries %}
+<div class="card-medium stack">
+  <div class="filter-bar" style="margin-bottom:0">
+    <div class="search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input type="search" id="daily-student-search" class="input" placeholder="Öğrenci adı ile anında ara..." autocomplete="off" aria-label="Öğrenci ara">
+    </div>
+    <div class="chip-row" role="tablist" aria-label="Durum filtresi">
+      <button type="button" class="choice-chip is-active" data-entry-filter="all">Tümü ({{ student_entries|length }})</button>
+      <button type="button" class="choice-chip" data-entry-filter="pending">Bekleyen ({{ pending_count }})</button>
+      <button type="button" class="choice-chip" data-entry-filter="done">Girilen ({{ done_count }})</button>
+    </div>
+  </div>
+
+  <section class="card card-flush">
+    <div class="student-pick-list" id="daily-student-list">
+      {% for entry in student_entries %}
+        {% with s=entry.student tl=entry.today_lesson %}
+        <a href="{% url 'lessons:create' s.pk %}?today=1"
+           class="student-pick-item"
+           data-name="{{ s.full_name|lower }}"
+           data-state="{% if tl %}done{% else %}pending{% endif %}">
+          <span class="avatar">{{ s.full_name|slice:":1" }}</span>
+          <div class="grow">
+            <p class="strong">{{ s.full_name }}</p>
+            <div class="student-pick-meta">
+              {% if tl %}
+                {% if tl.attendance == 'present' %}
+                  <span class="tone-ok strong">Bugün geldi</span>
+                  {% if tl.ham_juz_label %}<span>· Ham: {{ tl.ham_juz_label }}</span>{% endif %}
+                  {% if tl.revision_juz_labels %}<span>· Has: {{ tl.revision_juz_labels|join:", " }}</span>{% endif %}
+                {% elif tl.attendance == 'absent' %}
+                  <span class="tone-danger strong">Bugün gelmedi</span>
+                {% else %}
+                  <span class="tone-warn strong">Bugün izinli</span>
+                {% endif %}
+              {% else %}
+                <span>Bugün henüz kayıt girilmedi</span>
+                {% if user.is_admin_role %}<span>· {{ s.teacher.get_full_name|default:s.teacher.username }}</span>{% endif %}
+              {% endif %}
+            </div>
+          </div>
+          {% if tl %}
+            <span class="btn btn-secondary btn-sm">Düzenle<svg class="ic ic-sm"><use href="#i-chevron"/></svg></span>
+          {% else %}
+            <span class="btn btn-primary btn-sm">Ders gir<svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></span>
+          {% endif %}
+        </a>
+        {% endwith %}
+      {% endfor %}
+    </div>
+    <div class="empty" id="daily-student-empty" hidden>
+      <span class="chip-ic"><svg class="ic"><use href="#i-search"/></svg></span>
+      Aramanızla eşleşen öğrenci bulunamadı.
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var searchInput = document.getElementById('daily-student-search');
+    var chips = document.querySelectorAll('[data-entry-filter]');
+    var items = document.querySelectorAll('.student-pick-item');
+    var emptyBox = document.getElementById('daily-student-empty');
+    var currentFilter = 'all';
+
+    function applyFilter() {
+      var q = (searchInput ? searchInput.value : '').trim().toLocaleLowerCase('tr-TR');
+      var visible = 0;
+      items.forEach(function (el) {
+        var name = (el.getAttribute('data-name') || '').toLocaleLowerCase('tr-TR');
+        var state = el.getAttribute('data-state');
+        var matchQuery = !q || name.indexOf(q) !== -1;
+        var matchState = currentFilter === 'all' || state === currentFilter;
+        var show = matchQuery && matchState;
+        el.style.display = show ? '' : 'none';
+        if (show) visible += 1;
+      });
+      if (emptyBox) emptyBox.hidden = visible > 0;
+    }
+
+    if (searchInput) searchInput.addEventListener('input', applyFilter);
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        chips.forEach(function (c) { c.classList.remove('is-active'); });
+        chip.classList.add('is-active');
+        currentFilter = chip.getAttribute('data-entry-filter');
+        applyFilter();
+      });
+    });
+  })();
+</script>
+{% else %}
+<div class="card card-narrow empty">
+  <span class="chip-ic warn"><svg class="ic"><use href="#i-users"/></svg></span>
+  <p class="strong" style="color:var(--ink)">Aktif öğrenci bulunmuyor</p>
+  <p class="small muted mt-1">Ders girebilmek için önce yeni bir öğrenci kaydı oluşturun.</p>
+  <div class="mt-4">
+    <a href="{% url 'students:create' %}" class="btn btn-primary"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Yeni öğrenci ekle</a>
   </div>
 </div>
-<form method="post" class="card card-narrow stack">
-  {% csrf_token %}
-  <div class="field">
-    <label class="label" for="student">Öğrenci</label>
-    <select name="student" id="student" required class="input">
-      <option value="">Öğrenci seçin</option>
-      {% for s in students %}
-        <option value="{{ s.pk }}">{{ s.full_name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  {% if not students %}
-    <div class="alert alert-warn"><svg class="ic"><use href="#i-alert"/></svg><div>Size ait aktif öğrenci yok. Önce <a href="{% url 'students:create' %}" class="link">yeni öğrenci ekleyin</a>.</div></div>
-  {% endif %}
-  <button type="submit" class="btn btn-primary btn-block" style="min-height:46px">Derse devam et<svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button>
-  <p class="help">Öğrencinin bugüne ait kaydı varsa düzenleme ekranı açılır; yoksa tarihi bugün olan yeni bir kayıt formu açılır.</p>
-</form>
+{% endif %}
 {% endblock %}

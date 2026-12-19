@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Öğreticiyi sil · Hafızlık Takip{% endblock %}
 {% block content %}
-<div class="card card-narrow" style="text-align:center">
-  <span class="chip-ic danger" style="width:48px;height:48px;border-radius:16px;margin:0 auto 14px"><svg class="ic ic-lg"><use href="#i-trash"/></svg></span>
-  <h1 class="h2" style="font-size:18px">Öğretici silinsin mi?</h1>
-  <p class="muted mt-2"><strong>{{ object }}</strong> adlı öğretici silinecek.</p>
+<div class="card card-narrow" style="text-align:center;margin:28px auto">
+  <span class="chip-ic danger" style="width:52px;height:52px;border-radius:16px;margin:0 auto 14px"><svg class="ic ic-lg"><use href="#i-trash"/></svg></span>
+  <h1 class="h2" style="font-size:19px">Öğretici hesabı silinsin mi?</h1>
+  <p class="muted mt-2"><strong>{{ object }}</strong> adlı öğretici hesabı ve bu öğreticiye bağlı kayıtlar kalıcı olarak silinecek.</p>
   <form method="post" class="actions actions-stack mt-4" style="justify-content:center;margin-top:22px">
     {% csrf_token %}
     <a href="{% url 'accounts:teacher_list' %}" class="btn btn-secondary">Vazgeç</a>
-    <button class="btn btn-danger">Evet, sil</button>
+    <button type="submit" class="btn btn-danger">Evet, hesabı sil</button>
   </form>
 </div>
 {% endblock %}

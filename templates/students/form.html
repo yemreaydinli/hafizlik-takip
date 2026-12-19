@@ -1,20 +1,190 @@
 {% extends "base.html" %}
-{% block title %}Öğrenci formu · Hafızlık Takip{% endblock %}
+{% block title %}{% if object %}{{ object.full_name }} · Düzenle{% else %}Yeni öğrenci{% endif %} · Hafızlık Takip{% endblock %}
 {% block content %}
-<a href="{% url 'students:list' %}" class="back"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>Öğrenciler</a>
-<div class="page-head"><h1 class="h1">{% if object %}Öğrenciyi düzenle{% else %}Yeni öğrenci{% endif %}</h1></div>
-<form method="post" class="card card-medium">
-  {% csrf_token %}
-  <div class="field-grid two">
-    {% for field in form %}
-      <div class="{% if field.name == 'notes' %}md-span-2{% endif %}">
-        {% include "partials/field.html" with field=field %}
+<a href="{% if object %}{% url 'students:detail' object.pk %}{% else %}{% url 'students:list' %}{% endif %}" class="back">
+  <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>{% if object %}{{ object.full_name }} profiline dön{% else %}Öğrenciler{% endif %}
+</a>
+
+<div class="card card-medium mb-4" style="padding:16px 20px">
+  <div class="row between row-wrap">
+    <div class="row" style="gap:14px">
+      <span class="avatar" id="student-live-avatar" style="width:46px;height:46px;font-size:18px">
+        {% if object %}{{ object.full_name|slice:":1" }}{% else %}+{% endif %}
+      </span>
+      <div>
+        <h1 class="h2" style="font-size:19px">{% if object %}Öğrenci bilgilerini düzenle{% else %}Yeni öğrenci kaydı{% endif %}</h1>
+        <p class="small muted">
+          {% if object %}Öğrencinin iletişim, durum ve hedef bitiş bilgilerini güncelleyin.{% else %}Hafızlık takibine başlayacak öğrencinin temel bilgilerini girin.{% endif %}
+        </p>
       </div>
-    {% endfor %}
+    </div>
+    {% if object %}
+      <a href="{% url 'students:delete' object.pk %}" class="btn btn-ghost btn-sm danger">
+        <svg class="ic ic-sm"><use href="#i-trash"/></svg>Kaydı sil
+      </a>
+    {% endif %}
   </div>
-  <div class="actions actions-stack mt-4" style="margin-top:24px">
-    <a href="{% url 'students:list' %}" class="btn btn-ghost">Vazgeç</a>
-    <button type="submit" class="btn btn-primary">Kaydet</button>
-  </div>
+</div>
+
+<form method="post" class="card card-medium" id="student-form">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger mb-4" role="alert">
+      <svg class="ic"><use href="#i-alert"/></svg>
+      <div>{{ form.non_field_errors|join:", " }}</div>
+    </div>
+  {% endif %}
+
+  <!-- 1. Kimlik ve İletişim Bilgileri -->
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-user"/></svg></span>
+      <div>
+        <h2 class="h2">Kimlik ve iletişim</h2>
+        <p class="help">Öğrencinin temel kimlik ve ulaşım bilgileri.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+      {{ form.full_name }}
+      {% if form.full_name.errors %}<p class="err">{{ form.full_name.errors|join:", " }}</p>{% endif %}
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.phone.id_for_label }}">{{ form.phone.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+        {{ form.phone }}
+        {% if form.phone.errors %}<p class="err">{{ form.phone.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label class="label" for="{{ form.birth_date.id_for_label }}">{{ form.birth_date.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+        {{ form.birth_date }}
+        {% if form.birth_date.errors %}<p class="err">{{ form.birth_date.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Hafızlık Süreci ve Hedef -->
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-target"/></svg></span>
+      <div>
+        <h2 class="h2">Hafızlık süreci ve hedef</h2>
+        <p class="help">Başlangıç tarihi ve hedef bitiş tarihi, akıllı ilerleme tahmininde kullanılır.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" id="student-status-label">{{ form.status.label }}</label>
+      <div class="sr-only">{{ form.status }}</div>
+      <div class="seg-group" role="radiogroup" aria-labelledby="student-status-label">
+        <button type="button" class="seg-pill tone-ok-pill" data-st-status="active">Aktif</button>
+        <button type="button" class="seg-pill tone-warn-pill" data-st-status="paused">Ara Verdi</button>
+        <button type="button" class="seg-pill" data-st-status="completed">Tamamladı</button>
+      </div>
+      {% if form.status.errors %}<p class="err">{{ form.status.errors|join:", " }}</p>{% endif %}
+    </div>
+
+    {% if form.teacher %}
+    <div class="field">
+      <label class="label" for="{{ form.teacher.id_for_label }}">Sorumlu öğretici</label>
+      {{ form.teacher }}
+      {% if form.teacher.help_text %}<p class="help">{{ form.teacher.help_text }}</p>{% endif %}
+      {% if form.teacher.errors %}<p class="err">{{ form.teacher.errors|join:", " }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="{{ form.start_date.id_for_label }}">{{ form.start_date.label }}</label>
+        {{ form.start_date }}
+        {% if form.start_date.errors %}<p class="err">{{ form.start_date.errors|join:", " }}</p>{% endif %}
+      </div>
+
+      <div class="field">
+        <label class="label" for="{{ form.target_completion_date.id_for_label }}">{{ form.target_completion_date.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+        {{ form.target_completion_date }}
+        <div class="chip-row mt-1" aria-label="Hızlı hedef süresi seçimi">
+          <button type="button" class="choice-chip choice-chip-sm" data-target-months="12">+1 Yıl</button>
+          <button type="button" class="choice-chip choice-chip-sm" data-target-months="18">+1.5 Yıl</button>
+          <button type="button" class="choice-chip choice-chip-sm" data-target-months="24">+2 Yıl</button>
+          <button type="button" class="choice-chip choice-chip-sm" data-target-months="36">+3 Yıl</button>
+          <button type="button" class="choice-chip choice-chip-sm" data-target-clear="1">Temizle</button>
+        </div>
+        {% if form.target_completion_date.errors %}<p class="err">{{ form.target_completion_date.errors|join:", " }}</p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Ek Açıklamalar ve Kaydet -->
+  <section class="form-section">
+    <div class="field">
+      <label class="label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }} <span class="faint xs">(isteğe bağlı)</span></label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<p class="err">{{ form.notes.errors|join:", " }}</p>{% endif %}
+    </div>
+
+    <div class="actions actions-stack">
+      <a href="{% if object %}{% url 'students:detail' object.pk %}{% else %}{% url 'students:list' %}{% endif %}" class="btn btn-secondary">Vazgeç</a>
+      <button type="submit" class="btn btn-primary">
+        <svg class="ic ic-sm"><use href="#i-check"/></svg>{% if object %}Değişiklikleri kaydet{% else %}Öğrenciyi kaydet{% endif %}
+      </button>
+    </div>
+  </section>
 </form>
+
+<script>
+(function () {
+  // Canlı Avatar Baş Harfi
+  var nameInput = document.getElementById('{{ form.full_name.id_for_label }}');
+  var avatarEl = document.getElementById('student-live-avatar');
+  if (nameInput && avatarEl) {
+    nameInput.addEventListener('input', function () {
+      var trimmed = nameInput.value.trim();
+      avatarEl.textContent = trimmed ? trimmed.charAt(0).toLocaleUpperCase('tr-TR') : '+';
+    });
+  }
+
+  // Aktiflik Durumu Hap Seçici
+  var statusSelect = document.getElementById('{{ form.status.id_for_label }}');
+  var statusBtns = document.querySelectorAll('[data-st-status]');
+  function syncStatus() {
+    var val = statusSelect ? statusSelect.value : 'active';
+    statusBtns.forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-st-status') === val);
+    });
+  }
+  statusBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!statusSelect) return;
+      statusSelect.value = b.getAttribute('data-st-status');
+      syncStatus();
+    });
+  });
+  syncStatus();
+
+  // Hızlı Hedef Tarihi Hesaplayıcı (+1 / +1.5 / +2 / +3 Yıl)
+  var startInput = document.getElementById('{{ form.start_date.id_for_label }}');
+  var targetInput = document.getElementById('{{ form.target_completion_date.id_for_label }}');
+  document.querySelectorAll('[data-target-months]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      if (!targetInput) return;
+      var months = parseInt(chip.getAttribute('data-target-months'), 10);
+      var base = (startInput && startInput.value) ? new Date(startInput.value + 'T00:00:00') : new Date();
+      if (isNaN(base.getTime())) base = new Date();
+      base.setMonth(base.getMonth() + months);
+      var yyyy = base.getFullYear();
+      var mm = String(base.getMonth() + 1).padStart(2, '0');
+      var dd = String(base.getDate()).padStart(2, '0');
+      targetInput.value = yyyy + '-' + mm + '-' + dd;
+    });
+  });
+  var clearBtn = document.querySelector('[data-target-clear]');
+  if (clearBtn && targetInput) {
+    clearBtn.addEventListener('click', function () { targetInput.value = ''; });
+  }
+})();
+</script>
 {% endblock %}

@@ -20,11 +20,16 @@ class NotificationListView(LoginRequiredMixin, ListView):
         qs = Notification.objects.select_related("student")
         if not user.is_admin_role:
             qs = qs.filter(teacher=user)
+        if self.request.GET.get("filter") == "unread":
+            qs = qs.filter(is_read=False)
         return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["unread_total"] = self.get_queryset().filter(is_read=False).count()
+        base_qs = _visible_notifications(self.request.user)
+        ctx["unread_total"] = base_qs.filter(is_read=False).count()
+        ctx["all_total"] = base_qs.count()
+        ctx["current_filter"] = self.request.GET.get("filter", "")
         return ctx
 
 

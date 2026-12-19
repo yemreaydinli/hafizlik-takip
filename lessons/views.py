@@ -9,9 +9,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import ListView
 
-from core.quran import TOTAL_JUZ, juz_page_count
+from core.quran import TOTAL_JUZ, juz_page_count, juz_page_range, absolute_to_local_page
 from students.models import Student
-from memorization.services import get_juz_next_ham_pages, is_juz_ham_covered
+from memorization.models import MemorizationPage
+from memorization.services import get_juz_map, get_juz_next_ham_pages, get_progress_summary, is_juz_ham_covered
 from .forms import LessonRecordForm, RevisionRecordFormSet
 from .models import LessonRecord
 from .signals import sync_lesson
@@ -35,6 +36,47 @@ def _juz_next_ham_pages_json(student):
     Sadece bir öneridir; hoca formda dilediği gibi değiştirebilir.
     """
     return json.dumps({str(j): v for j, v in get_juz_next_ham_pages(student).items()})
+
+
+def _lesson_form_extra_context(student):
+    """Ders formu için öğrenci ilerlemesi, cüz haritası ve cüz bazlı eksik yerel ham sayfalarını hazırlar."""
+    juz_map = get_juz_map(student)
+    suggestions = get_juz_next_ham_pages(student)
+    covered_abs = set(
+        MemorizationPage.objects.filter(student=student)
+        .exclude(status=MemorizationPage.Status.NOT_STUDIED)
+        .values_list("page_number", flat=True)
+    )
+    missing_local_by_juz = {}
+    recommended_ham = None
+    for j in range(1, TOTAL_JUZ + 1):
+        start, end = juz_page_range(j)
+        missing = [
+            absolute_to_local_page(p)
+            for p in range(start, end + 1)
+            if p not in covered_abs
+        ]
+        missing_local_by_juz[str(j)] = missing
+        info = suggestions.get(j)
+        if recommended_ham is None and info and info["suggested_page"] is not None and info["last_local_page"]:
+            recommended_ham = {"juz": j, "page": info["suggested_page"], "last": info["last_local_page"]}
+
+    if recommended_ham is None:
+        for j in range(1, TOTAL_JUZ + 1):
+            info = suggestions.get(j)
+            if info and info["suggested_page"] is not None:
+                recommended_ham = {"juz": j, "page": info["suggested_page"], "last": None}
+                break
+
+    return {
+        "juz_map": juz_map,
+        "progress": get_progress_summary(student),
+        "juz_page_counts_json": _juz_page_counts_json(),
+        "juz_next_ham_pages_json": json.dumps({str(j): v for j, v in suggestions.items()}),
+        "juz_missing_local_json": json.dumps(missing_local_by_juz),
+        "juz_tur_counts_json": json.dumps({str(item["juz_number"]): item["tur_count"] for item in juz_map}),
+        "recommended_ham": recommended_ham,
+    }
 
 
 def _validate_ham_coverage_for_revisions(student, form, formset):
@@ -101,13 +143,24 @@ class LessonListView(LoginRequiredMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
-        qs = LessonRecord.objects.select_related("student").filter(
+        qs = LessonRecord.objects.select_related("student").prefetch_related("revision_ranges").filter(
             student__in=_scoped_students(self.request.user)
         )
         student_id = self.request.GET.get("student")
+        attendance = self.request.GET.get("attendance")
         if student_id:
             qs = qs.filter(student_id=student_id)
+        if attendance:
+            qs = qs.filter(attendance=attendance)
         return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["filter_students"] = _scoped_students(self.request.user).order_by("full_name")
+        ctx["current_student"] = self.request.GET.get("student", "")
+        ctx["current_attendance"] = self.request.GET.get("attendance", "")
+        ctx["attendance_choices"] = LessonRecord.Attendance.choices
+        return ctx
 
 
 @login_required
@@ -146,29 +199,58 @@ def lesson_create(request, student_pk):
         formset = RevisionRecordFormSet(instance=instance)
 
     return render(request, "lessons/form.html", {
-        "form": form, "formset": formset, "student": student,
-        "juz_page_counts_json": _juz_page_counts_json(),
-        "juz_next_ham_pages_json": _juz_next_ham_pages_json(student),
+        "form": form,
+        "formset": formset,
+        "student": student,
+        **_lesson_form_extra_context(student),
     })
 
 
 @login_required
 def daily_entry(request):
-    """'Bugünkü Ders Gir' hızlı giriş ekranı: öğrenci seçilir, seçilince o öğrencinin
-    bugünkü ders formuna (tarih otomatik dolu) yönlendirilir."""
-    students = _scoped_students(request.user).filter(status=Student.Status.ACTIVE).order_by("full_name")
+    """'Bugünkü Ders Gir' hızlı giriş ekranı: öğrencileri bugünkü ders durumlarıyla listeler,
+    tek dokunuşla ilgili öğrencinin bugünkü ders formuna yönlendirir."""
+    today = timezone.localdate()
+    students = list(
+        _scoped_students(request.user)
+        .select_related("teacher")
+        .filter(status=Student.Status.ACTIVE)
+        .order_by("full_name")
+    )
 
     if request.method == "POST":
         student_pk = request.POST.get("student")
         try:
-            target_student = students.filter(pk=int(student_pk)).first() if student_pk else None
+            pk_int = int(student_pk) if student_pk else None
         except (TypeError, ValueError):
-            target_student = None
+            pk_int = None
+        target_student = next((s for s in students if s.pk == pk_int), None)
         if target_student:
             return redirect(f"{reverse('lessons:create', kwargs={'student_pk': target_student.pk})}?today=1")
         messages.error(request, "Lütfen geçerli bir öğrenci seçin.")
 
-    return render(request, "lessons/daily_entry.html", {"students": students, "today": timezone.localdate()})
+    today_lessons = {
+        l.student_id: l
+        for l in LessonRecord.objects.filter(student__in=students, date=today).prefetch_related("revision_ranges")
+    }
+    student_entries = []
+    done_count = 0
+    for s in students:
+        tl = today_lessons.get(s.pk)
+        if tl:
+            done_count += 1
+        student_entries.append({
+            "student": s,
+            "today_lesson": tl,
+        })
+
+    return render(request, "lessons/daily_entry.html", {
+        "students": students,
+        "student_entries": student_entries,
+        "done_count": done_count,
+        "pending_count": len(students) - done_count,
+        "today": today,
+    })
 
 
 @login_required
@@ -193,9 +275,11 @@ def lesson_update(request, pk):
         formset = RevisionRecordFormSet(instance=lesson)
 
     return render(request, "lessons/form.html", {
-        "form": form, "formset": formset, "student": lesson.student, "lesson": lesson,
-        "juz_page_counts_json": _juz_page_counts_json(),
-        "juz_next_ham_pages_json": _juz_next_ham_pages_json(lesson.student),
+        "form": form,
+        "formset": formset,
+        "student": lesson.student,
+        "lesson": lesson,
+        **_lesson_form_extra_context(lesson.student),
     })
 
 

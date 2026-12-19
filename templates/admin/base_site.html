@@ -1,21 +1,31 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
+{% block title %}{% if subtitle %}{{ subtitle }} · {% endif %}{{ title }} · Hafızlık Takip Yönetimi{% endblock %}
+
 {% block extrastyle %}
   {{ block.super }}
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   <link rel="stylesheet" href="{% static 'css/admin_overrides.css' %}">
 {% endblock %}
 
 {% block branding %}
 <div id="site-branding">
-  <h1 id="site-name"><a href="{% url 'admin:index' %}">📖 Hafızlık Takip Sistemi</a></h1>
-  <p id="site-tagline">Yönetim Paneli</p>
+  <a href="{% url 'admin:index' %}" class="adm-brand">
+    <img src="{% static 'img/logo.svg' %}" alt="" width="34" height="34">
+    <span>
+      <strong>Hafızlık Takip</strong>
+      <small>Yönetim Paneli</small>
+    </span>
+  </a>
 </div>
 {% endblock %}
 
 {% block nav-global %}
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-  <a href="{% url 'core:settings' %}" style="padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);color:#ecfdf5;font-size:12.5px;text-decoration:none">🔐 Giriş Ayarları</a>
-  <a href="{% url 'core:dashboard' %}" style="padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);color:#ecfdf5;font-size:12.5px;text-decoration:none">← Uygulamaya Dön</a>
+<div class="adm-global-actions">
+  <a href="{% url 'core:dashboard' %}" class="adm-pill-btn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+    Uygulamaya dön
+  </a>
 </div>
 {% endblock %}

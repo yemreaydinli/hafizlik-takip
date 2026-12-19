@@ -2,34 +2,191 @@
 {% block title %}Raporlar · Hafızlık Takip{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1 class="h1">Raporlar</h1><p class="sub">Raporu seçin, PDF veya Excel olarak indirin.</p></div>
+  <div>
+    <h1 class="h1">Raporlar</h1>
+    <p class="sub">İhtiyacınız olan rapor türünü seçin, tek dokunuşla PDF veya Excel olarak indirin.</p>
+  </div>
 </div>
-<form method="get" action="{% url 'reports:generate' %}" class="card card-medium stack">
-  <div class="field">
-    <label class="label" for="type">Rapor türü</label>
-    <select name="type" id="type" class="input">
-      <option value="daily">Günlük rapor</option>
-      <option value="weekly">Haftalık rapor</option>
-      <option value="monthly">Aylık rapor</option>
-      <option value="attendance">Devamsızlık raporu</option>
-      <option value="progress">Hafızlık ilerleme raporu</option>
-      <option value="prediction">Tahmini bitiş raporu</option>
-    </select>
-  </div>
-  <div class="field-grid two">
-    <div class="field">
-      <label class="label" for="start">Başlangıç tarihi</label>
-      <input type="date" name="start" id="start" class="input">
+
+<form method="get" action="{% url 'reports:generate' %}" class="card card-wide" id="report-builder-form">
+  <input type="hidden" name="type" id="report-type-input" value="daily">
+
+  <section class="form-section">
+    <div class="sec-head-left">
+      <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-chart"/></svg></span>
+      <div>
+        <h2 class="h2">1. Rapor türünü seçin</h2>
+        <p class="help">İndirmek istediğiniz rapor şablonuna dokunun.</p>
+      </div>
     </div>
-    <div class="field">
-      <label class="label" for="end">Bitiş tarihi</label>
-      <input type="date" name="end" id="end" class="input">
+
+    <div class="option-cards two" role="radiogroup" aria-label="Rapor türü">
+      <button type="button" class="option-card is-selected" data-rep-type="daily" data-needs-dates="single">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-calendar"/></svg></span>
+        <div>
+          <div class="option-card-title">Günlük rapor</div>
+          <div class="option-card-desc">Seçilen güne ait devam, ham ezber, tekrar ve kalite dökümü.</div>
+        </div>
+      </button>
+
+      <button type="button" class="option-card" data-rep-type="weekly" data-needs-dates="range">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-book"/></svg></span>
+        <div>
+          <div class="option-card-title">Haftalık rapor</div>
+          <div class="option-card-desc">Tarih aralığındaki haftalık ders ve tekrar kayıtlarının özeti.</div>
+        </div>
+      </button>
+
+      <button type="button" class="option-card" data-rep-type="monthly" data-needs-dates="range">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-layers"/></svg></span>
+        <div>
+          <div class="option-card-title">Aylık rapor</div>
+          <div class="option-card-desc">Aylık dönem boyunca işlenen tüm derslerin toplu listesi.</div>
+        </div>
+      </button>
+
+      <button type="button" class="option-card" data-rep-type="attendance" data-needs-dates="none">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-users"/></svg></span>
+        <div>
+          <div class="option-card-title">Devamsızlık raporu</div>
+          <div class="option-card-desc">Öğrenci bazlı toplam ders, geldi, gelmedi, izinli ve devam yüzdeleri.</div>
+        </div>
+      </button>
+
+      <button type="button" class="option-card" data-rep-type="progress" data-needs-dates="none">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-map"/></svg></span>
+        <div>
+          <div class="option-card-title">Hafızlık ilerleme raporu</div>
+          <div class="option-card-desc">Tamamlanan cüz, hedefe göre ilerleme yüzdesi ve gereken haftalık tempo.</div>
+        </div>
+      </button>
+
+      <button type="button" class="option-card" data-rep-type="prediction" data-needs-dates="none">
+        <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-trend"/></svg></span>
+        <div>
+          <div class="option-card-title">Tahmini bitiş raporu</div>
+          <div class="option-card-desc">Akıllı tahmin motoruna göre kalan sayfa, kalan gün ve tahmini mezuniyet tarihi.</div>
+        </div>
+      </button>
     </div>
-  </div>
-  <p class="help">Tarih aralığı yalnızca günlük, haftalık ve aylık raporlarda kullanılır. Diğer raporlar güncel duruma göre hazırlanır.</p>
-  <div class="actions actions-stack">
-    <button type="submit" name="format" value="excel" class="btn btn-secondary"><svg class="ic ic-sm"><use href="#i-sheet"/></svg>Excel indir</button>
-    <button type="submit" name="format" value="pdf" class="btn btn-primary"><svg class="ic ic-sm"><use href="#i-file"/></svg>PDF indir</button>
-  </div>
+  </section>
+
+  <section class="form-section" id="report-date-section">
+    <div class="sec-head row-wrap">
+      <div class="sec-head-left">
+        <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-clock"/></svg></span>
+        <div>
+          <h2 class="h2" id="date-sec-title">2. Rapor tarihi</h2>
+          <p class="help" id="date-sec-help">Boş bırakılırsa bugünün tarihi esas alınır.</p>
+        </div>
+      </div>
+      <div class="chip-row" aria-label="Hızlı tarih aralığı">
+        <button type="button" class="choice-chip choice-chip-sm" data-date-preset="today">Bugün</button>
+        <button type="button" class="choice-chip choice-chip-sm" data-date-preset="week">Son 7 gün</button>
+        <button type="button" class="choice-chip choice-chip-sm" data-date-preset="month">Bu ay</button>
+      </div>
+    </div>
+
+    <div class="field-grid two">
+      <div class="field">
+        <label class="label" for="start" id="start-date-label">Tarih</label>
+        <input type="date" name="start" id="start" class="input">
+      </div>
+      <div class="field" id="end-date-wrap" hidden>
+        <label class="label" for="end">Bitiş tarihi</label>
+        <input type="date" name="end" id="end" class="input">
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section" id="report-live-note" hidden>
+    <div class="alert alert-muted">
+      <svg class="ic"><use href="#i-check-circle"/></svg>
+      <div class="small">Seçtiğiniz rapor tarih aralığına ihtiyaç duymaz; sistemdeki <strong>en güncel öğrenci ve ilerleme verileri</strong> üzerinden hazırlanır.</div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <div class="actions actions-stack">
+      <button type="submit" name="format" value="excel" class="btn btn-secondary">
+        <svg class="ic ic-sm"><use href="#i-sheet"/></svg>Excel (.xlsx) indir
+      </button>
+      <button type="submit" name="format" value="pdf" class="btn btn-primary">
+        <svg class="ic ic-sm"><use href="#i-file"/></svg>PDF rapor indir
+      </button>
+    </div>
+  </section>
 </form>
+
+<script>
+(function () {
+  var typeInput = document.getElementById('report-type-input');
+  var cards = document.querySelectorAll('[data-rep-type]');
+  var dateSec = document.getElementById('report-date-section');
+  var liveNote = document.getElementById('report-live-note');
+  var endWrap = document.getElementById('end-date-wrap');
+  var startLabel = document.getElementById('start-date-label');
+  var dateTitle = document.getElementById('date-sec-title');
+  var startInput = document.getElementById('start');
+  var endInput = document.getElementById('end');
+
+  function fmtISO(d) {
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function applyPreset(preset) {
+    var now = new Date();
+    var endStr = fmtISO(now);
+    if (preset === 'today') {
+      startInput.value = endStr;
+      endInput.value = endStr;
+    } else if (preset === 'week') {
+      var prev = new Date(now);
+      prev.setDate(prev.getDate() - 6);
+      startInput.value = fmtISO(prev);
+      endInput.value = endStr;
+    } else if (preset === 'month') {
+      var first = new Date(now.getFullYear(), now.getMonth(), 1);
+      startInput.value = fmtISO(first);
+      endInput.value = endStr;
+    }
+  }
+
+  applyPreset('today');
+
+  cards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      cards.forEach(function (c) { c.classList.remove('is-selected'); });
+      card.classList.add('is-selected');
+      var rtype = card.getAttribute('data-rep-type');
+      var mode = card.getAttribute('data-needs-dates');
+      typeInput.value = rtype;
+
+      if (mode === 'none') {
+        dateSec.hidden = true;
+        liveNote.hidden = false;
+      } else {
+        dateSec.hidden = false;
+        liveNote.hidden = true;
+        var isRange = (mode === 'range');
+        endWrap.hidden = !isRange;
+        startLabel.textContent = isRange ? 'Başlangıç tarihi' : 'Rapor tarihi';
+        dateTitle.textContent = isRange ? '2. Tarih aralığını belirleyin' : '2. Rapor tarihini seçin';
+        if (rtype === 'weekly') applyPreset('week');
+        else if (rtype === 'monthly') applyPreset('month');
+        else if (rtype === 'daily') applyPreset('today');
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-date-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyPreset(btn.getAttribute('data-date-preset'));
+    });
+  });
+})();
+</script>
 {% endblock %}

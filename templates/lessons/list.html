@@ -2,31 +2,121 @@
 {% block title %}Ders kayıtları · Hafızlık Takip{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1 class="h1">Ders kayıtları</h1><p class="sub">Günlük ders geçmişi.</p></div>
-  <a href="{% url 'lessons:daily_entry' %}" class="btn btn-primary hide-mobile"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Bugünkü ders gir</a>
+  <div>
+    <h1 class="h1">Ders kayıtları</h1>
+    <p class="sub">Günlük ders, devam ve tekrar geçmişini anında süzün.</p>
+  </div>
+  <a href="{% url 'lessons:daily_entry' %}" class="btn btn-primary hide-mobile">
+    <svg class="ic ic-sm"><use href="#i-plus"/></svg>Bugünkü ders gir
+  </a>
 </div>
-<div class="card card-flush">
-  <table class="rtable">
-    <thead><tr><th>Öğrenci</th><th>Tarih</th><th>Devam</th><th>Ham</th><th>Tekrar</th><th>Kalite</th><th></th></tr></thead>
-    <tbody>
-      {% for lesson in lessons %}
-      <tr>
-        <td class="col-title"><a href="{% url 'students:detail' lesson.student.pk %}" class="name"><span class="avatar avatar-sm">{{ lesson.student.full_name|slice:":1" }}</span>{{ lesson.student.full_name }}</a></td>
-        <td data-label="Tarih">{{ lesson.date|date:"d.m.Y" }}</td>
-        <td data-label="Devam">{{ lesson.get_attendance_display }}</td>
-        <td data-label="Ham"><span>{{ lesson.ham_juz_label|default:"-" }}{% if lesson.pismis_done %} <span class="badge badge-ok nodot" title="Pişmiş okundu">Pişmiş</span>{% endif %}</span></td>
-        <td data-label="Tekrar">{{ lesson.revision_juz_labels|join:", "|default:"-" }}</td>
-        <td data-label="Kalite">{{ lesson.get_quality_display|default:"-" }}</td>
-        <td class="col-actions">
-          <a href="{% url 'lessons:update' lesson.pk %}" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
-          <a href="{% url 'lessons:delete' lesson.pk %}" class="btn btn-ghost btn-sm danger"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Sil</a>
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="7" class="empty-cell">Kayıt bulunamadı.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+
+<form method="get" id="lesson-filter-form" class="filter-bar" role="search">
+  <select name="student" id="lesson-student-select" class="input filter-select" aria-label="Öğrenciye göre süz">
+    <option value="">Tüm öğrenciler</option>
+    {% for s in filter_students %}
+      <option value="{{ s.pk }}" {% if current_student == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.full_name }}</option>
+    {% endfor %}
+  </select>
+
+  <input type="hidden" name="attendance" id="lesson-att-input" value="{{ current_attendance }}">
+  <div class="chip-row" role="group" aria-label="Devam durumu filtresi">
+    <button type="button" class="choice-chip {% if not current_attendance %}is-active{% endif %}" data-lesson-att="">Tümü</button>
+    {% for value, label in attendance_choices %}
+      <button type="button" class="choice-chip {% if value == current_attendance %}is-active{% endif %}" data-lesson-att="{{ value }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+</form>
+
+<div id="lessons-results">
+  <div class="card card-flush">
+    <table class="rtable">
+      <thead>
+        <tr><th>Öğrenci</th><th>Tarih</th><th>Devam</th><th>Ham</th><th>Tekrar</th><th>Kalite</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for lesson in lessons %}
+        <tr>
+          <td class="col-title">
+            <a href="{% url 'students:detail' lesson.student.pk %}" class="name">
+              <span class="avatar avatar-sm">{{ lesson.student.full_name|slice:":1" }}</span>{{ lesson.student.full_name }}
+            </a>
+          </td>
+          <td data-label="Tarih">{{ lesson.date|date:"d.m.Y" }}</td>
+          <td data-label="Devam">
+            {% if lesson.attendance == 'present' %}
+              <span class="badge badge-ok">{{ lesson.get_attendance_display }}</span>
+            {% elif lesson.attendance == 'absent' %}
+              <span class="badge badge-danger">{{ lesson.get_attendance_display }}</span>
+            {% else %}
+              <span class="badge badge-warn">{{ lesson.get_attendance_display }}</span>
+            {% endif %}
+          </td>
+          <td data-label="Ham">
+            <span>
+              {{ lesson.ham_juz_label|default:"-" }}
+              {% if lesson.pismis_done %} <span class="badge badge-ok nodot" title="Pişmiş okundu">Pişmiş</span>{% endif %}
+            </span>
+          </td>
+          <td data-label="Tekrar">{{ lesson.revision_juz_labels|join:", "|default:"-" }}</td>
+          <td data-label="Kalite">{{ lesson.get_quality_display|default:"-" }}</td>
+          <td class="col-actions">
+            <a href="{% url 'lessons:update' lesson.pk %}" class="btn btn-ghost btn-sm"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
+            <a href="{% url 'lessons:delete' lesson.pk %}" class="btn btn-ghost btn-sm danger"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Sil</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty-cell">Seçilen kriterlere uygun ders kaydı bulunamadı.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pager.html" %}
 </div>
-{% include "partials/pager.html" %}
+
+<script>
+(function () {
+  var form = document.getElementById('lesson-filter-form');
+  var studentSelect = document.getElementById('lesson-student-select');
+  var attInput = document.getElementById('lesson-att-input');
+  var attChips = document.querySelectorAll('[data-lesson-att]');
+  var resultsBox = document.getElementById('lessons-results');
+  var controller = null;
+
+  function applyLiveFilter() {
+    if (!form || !resultsBox) return;
+    var params = new URLSearchParams(new FormData(form));
+    Array.from(params.keys()).forEach(function (k) { if (!params.get(k)) params.delete(k); });
+    var qs = params.toString();
+    var url = window.location.pathname + (qs ? ('?' + qs) : '');
+
+    if (controller) controller.abort();
+    controller = new AbortController();
+
+    fetch(url, { signal: controller.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var nextResults = doc.getElementById('lessons-results');
+        if (nextResults) {
+          resultsBox.innerHTML = nextResults.innerHTML;
+          window.history.replaceState(null, '', url);
+        }
+      })
+      .catch(function (err) {
+        if (err && err.name !== 'AbortError') form.submit();
+      });
+  }
+
+  if (studentSelect) studentSelect.addEventListener('change', applyLiveFilter);
+  attChips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      attChips.forEach(function (c) { c.classList.remove('is-active'); });
+      chip.classList.add('is-active');
+      if (attInput) attInput.value = chip.getAttribute('data-lesson-att');
+      applyLiveFilter();
+    });
+  });
+})();
+</script>
 {% endblock %}

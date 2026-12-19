@@ -19,9 +19,13 @@ def backup_context(request):
 
 
 def site_settings_context(request):
-    """Yönetici ekranlarında şifreli giriş durumunu göstermek için bağlam verisi."""
+    """Yalnızca Django Admin (/admin/) ekranlarında hızlı giriş modu kartı için bağlam verisi."""
     user = getattr(request, "user", None)
-    if not (user and user.is_authenticated and user.is_admin_role):
+    if not (user and user.is_authenticated and user.is_staff and request.path.startswith("/admin/")):
         return {}
+    from .middleware import get_default_admin_user
     from .models import SiteSettings
-    return {"password_login_enabled": SiteSettings.is_password_login_enabled()}
+    return {
+        "password_login_enabled": SiteSettings.is_password_login_enabled(),
+        "default_admin_user": get_default_admin_user(),
+    }

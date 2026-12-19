@@ -184,8 +184,8 @@ class PasswordLoginToggleTests(TestCase):
         # Yeni oturum otomatik giriş yapar
         self.assertEqual(self.client.get(reverse("core:dashboard")).status_code, 200)
 
-        # Yönetici şifreli girişi tekrar aktif eder
-        self.client.post(reverse("core:settings"), {"password_login_enabled": "1"})
+        # Yönetici admin panelinden şifreli girişi tekrar aktif eder
+        self.client.post(reverse("admin:core_sitesettings_toggle"), {"password_login_enabled": "1"})
         self.assertTrue(SiteSettings.is_password_login_enabled())
 
         # Çıkış yapıldıktan veya yeni bir tarayıcıdan gelindiğinde şifre ister
@@ -194,19 +194,22 @@ class PasswordLoginToggleTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertIn(reverse("accounts:login"), resp["Location"])
 
-    def test_settings_view_permissions_and_toggle(self):
-        # Öğretici erişemez
+    def test_settings_removed_from_main_site_and_managed_in_admin(self):
+        # Ana sitede /ayarlar/ sayfası bulunmamalı
+        self.client.force_login(self.superuser)
+        self.assertEqual(self.client.get("/ayarlar/").status_code, 404)
+
+        # Öğretici admin toggle ucuna erişemez (admin login'e yönlendirilir)
         self.client.force_login(self.teacher)
-        self.assertEqual(self.client.get(reverse("core:settings")).status_code, 403)
-        self.assertEqual(
-            self.client.post(reverse("core:settings"), {"password_login_enabled": "0"}).status_code,
-            403,
-        )
+        resp_teacher = self.client.post(reverse("admin:core_sitesettings_toggle"), {"password_login_enabled": "0"})
+        self.assertEqual(resp_teacher.status_code, 302)
         self.assertTrue(SiteSettings.is_password_login_enabled())
 
-        # Yönetici pasif ve aktif yapabilir
+        # Yönetici admin panelinden pasif ve aktif yapabilir
         self.client.force_login(self.superuser)
-        resp = self.client.post(reverse("core:settings"), {"password_login_enabled": "0"}, follow=True)
+        resp = self.client.post(
+            reverse("admin:core_sitesettings_toggle"), {"password_login_enabled": "0"}, follow=True
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(SiteSettings.is_password_login_enabled())
         self.assertEqual(SiteSettings.load().updated_by, self.superuser)
@@ -249,3 +252,59 @@ class PasswordLoginToggleTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.wsgi_request.user, self.superuser)
         self.assertContains(resp, "Şifreli giriş pasif olduğu için")
+
+
+class RedesignedPagesSmokeTests(TestCase):
+    """Yenilenen tüm arayüz şablonlarının ve admin panelinin 200 döndüğünü doğrular."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(
+            username="ui_admin", email="ui@admin.com", password="StrongPassword123!", role=User.Role.ADMIN
+        )
+        cls.teacher = User.objects.create_user(
+            username="ui_hoca", password="StrongPassword123!", role=User.Role.TEACHER, first_name="Hasan"
+        )
+        cls.student = Student.objects.create(
+            full_name="Ömer Faruk", start_date=date.today() - timedelta(days=15), teacher=cls.teacher
+        )
+
+    def test_all_redesigned_views_render_cleanly(self):
+        from lessons.models import LessonRecord
+
+        lesson = LessonRecord.objects.create(
+            student=self.student, date=date.today(), ham_start_page=1, ham_end_page=2
+        )
+        self.client.force_login(self.admin)
+        urls = [
+            reverse("admin:index"),
+            reverse("core:dashboard"),
+            reverse("core:backup"),
+            reverse("lessons:daily_entry"),
+            reverse("lessons:list"),
+            f"{reverse('lessons:list')}?attendance=present&student={self.student.pk}",
+            reverse("lessons:create", args=[self.student.pk]),
+            reverse("lessons:update", args=[lesson.pk]),
+            reverse("lessons:delete", args=[lesson.pk]),
+            reverse("students:list"),
+            reverse("students:create"),
+            reverse("students:detail", args=[self.student.pk]),
+            reverse("students:update", args=[self.student.pk]),
+            reverse("students:delete", args=[self.student.pk]),
+            reverse("memorization:map", args=[self.student.pk]),
+            reverse("predictions:detail", args=[self.student.pk]),
+            reverse("notifications:list"),
+            f"{reverse('notifications:list')}?filter=unread",
+            reverse("reports:index"),
+            reverse("accounts:teacher_list"),
+            reverse("accounts:teacher_create"),
+            reverse("accounts:teacher_update", args=[self.teacher.pk]),
+            reverse("accounts:teacher_delete", args=[self.teacher.pk]),
+        ]
+        for url in urls:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, f"{url} beklenmeyen durum kodu döndürdü: {resp.status_code}")
+
+        # Öğrenci listesinde 'Filtrele' butonu kaldırılmış olmalı; admin panelinde giriş kartı bulunmalı
+        self.assertNotContains(self.client.get(reverse("students:list")), ">Filtrele<")
+        self.assertContains(self.client.get(reverse("admin:index")), "Şifreli Giriş Zorunluluğu")

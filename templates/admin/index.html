@@ -1,0 +1,142 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static log %}
+
+{% block coltype %}colMS{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block content %}
+<div id="content-main" class="adm-dashboard">
+
+  <div class="adm-hero">
+    <div>
+      <h1 class="adm-h1">Sistem Yönetimi</h1>
+      <p class="adm-sub">Veri tablolarını, kullanıcı hesaplarını ve sistem giriş modunu tek ekrandan yönetin.</p>
+    </div>
+    <div class="adm-hero-actions">
+      <a href="{% url 'core:backup' %}" class="adm-btn adm-btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        Yedekleme ekranı
+      </a>
+      <a href="{% url 'core:dashboard' %}" class="adm-btn adm-btn-primary">
+        Uygulama paneline geç
+      </a>
+    </div>
+  </div>
+
+  <!-- Şifreli Giriş Aktif / Pasif Hızlı Kontrol Kartı -->
+  <section class="adm-auth-card {% if password_login_enabled %}is-active{% else %}is-passive{% endif %}" aria-label="Giriş doğrulama ayarı">
+    <div class="adm-auth-info">
+      <div class="adm-auth-head">
+        <span class="adm-icon-chip {% if password_login_enabled %}ok{% else %}warn{% endif %}">
+          {% if password_login_enabled %}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          {% else %}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          {% endif %}
+        </span>
+        <div>
+          <div class="adm-auth-title-row">
+            <h2>Şifreli Giriş Zorunluluğu</h2>
+            {% if password_login_enabled %}
+              <span class="adm-badge ok">Aktif · Şifre İsteniyor</span>
+            {% else %}
+              <span class="adm-badge warn">Pasif · Otomatik Giriş</span>
+            {% endif %}
+          </div>
+          <p class="adm-auth-desc">
+            {% if password_login_enabled %}
+              Sisteme giren kullanıcılardan kullanıcı adı ve şifre istenir. Tek başınıza hızlı kullanmak için pasif yapabilirsiniz.
+            {% else %}
+              Şifre ekranı devre dışı; site açıldığında doğrudan <strong>{% if default_admin_user %}{{ default_admin_user.get_full_name|default:default_admin_user.username }}{% else %}yönetici{% endif %}</strong> hesabına otomatik giriş sağlanır.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'admin:core_sitesettings_toggle' %}" class="adm-auth-controls">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'admin:index' %}">
+      <div class="adm-seg" role="group" aria-label="Şifreli giriş durumu">
+        <button type="submit" name="password_login_enabled" value="1" class="adm-seg-btn {% if password_login_enabled %}selected-ok{% endif %}">
+          Aktif (Şifreli)
+        </button>
+        <button type="submit" name="password_login_enabled" value="0" class="adm-seg-btn {% if not password_login_enabled %}selected-warn{% endif %}">
+          Pasif (Şifresiz)
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Uygulama Modülleri Kart Izgarası -->
+  <div class="adm-layout">
+    <div class="adm-modules-grid">
+      {% if app_list %}
+        {% for app in app_list %}
+          <section class="adm-card app-{{ app.app_label }}">
+            <div class="adm-card-head">
+              <h2>{{ app.name }}</h2>
+              <span class="adm-count">{{ app.models|length }} tablo</span>
+            </div>
+            <div class="adm-model-list">
+              {% for model in app.models %}
+                <div class="adm-model-row">
+                  <div class="adm-model-name">
+                    {% if model.admin_url %}
+                      <a href="{{ model.admin_url }}">{{ model.name }}</a>
+                    {% else %}
+                      <span>{{ model.name }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="adm-model-actions">
+                    {% if model.add_url %}
+                      <a href="{{ model.add_url }}" class="adm-mini-btn add">+ Ekle</a>
+                    {% endif %}
+                    {% if model.admin_url %}
+                      <a href="{{ model.admin_url }}" class="adm-mini-btn">{% if model.view_only %}Gör{% else %}Yönet{% endif %}</a>
+                    {% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      {% else %}
+        <div class="adm-card"><p>{% translate "You don’t have permission to view or edit anything." %}</p></div>
+      {% endif %}
+    </div>
+
+    <aside class="adm-recent-card">
+      <div class="adm-card-head">
+        <h2>{% translate 'Recent actions' %}</h2>
+      </div>
+      {% get_admin_log 8 as admin_log for_user user %}
+      {% if not admin_log %}
+        <p class="adm-empty">{% translate 'None available' %}</p>
+      {% else %}
+        <ul class="adm-log-list">
+          {% for entry in admin_log %}
+            <li class="adm-log-item">
+              <span class="adm-log-dot {% if entry.is_addition %}ok{% elif entry.is_deletion %}danger{% else %}info{% endif %}"></span>
+              <div class="adm-log-body">
+                {% if entry.is_deletion or not entry.get_admin_url %}
+                  <span class="adm-log-title">{{ entry.object_repr }}</span>
+                {% else %}
+                  <a href="{{ entry.get_admin_url }}" class="adm-log-title">{{ entry.object_repr }}</a>
+                {% endif %}
+                {% if entry.content_type %}
+                  <span class="adm-log-meta">{% filter capfirst %}{{ entry.content_type.name }}{% endfilter %}</span>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

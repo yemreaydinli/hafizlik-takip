@@ -1,8 +1,5 @@
-from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponse
-from django.db.models import Sum
-from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.generic import TemplateView
 
@@ -13,8 +10,7 @@ from predictions.models import PredictionHistory
 from students.models import Student
 from accounts.views import AdminRequiredMixin
 from .backup import build_backup, get_backup_status
-from .middleware import get_default_admin_user
-from .models import BackupLog, SiteSettings
+from .models import BackupLog
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
@@ -89,40 +85,3 @@ class BackupView(AdminRequiredMixin, TemplateView):
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Cache-Control"] = "no-store"
         return response
-
-
-class SiteSettingsView(AdminRequiredMixin, TemplateView):
-    """Yönetici için şifreli giriş aktif/pasif ayar sayfası."""
-    template_name = "core/settings.html"
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["site_settings"] = SiteSettings.load()
-        ctx["default_admin"] = get_default_admin_user()
-        return ctx
-
-    def post(self, request, *args, **kwargs):
-        site_settings = SiteSettings.load()
-        mode = request.POST.get("password_login_enabled")
-        if mode in ("1", "true", "on", "active"):
-            enabled = True
-        elif mode in ("0", "false", "off", "passive"):
-            enabled = False
-        else:
-            enabled = not site_settings.password_login_enabled
-
-        site_settings.password_login_enabled = enabled
-        site_settings.updated_by = request.user
-        site_settings.save()
-
-        if enabled:
-            messages.success(
-                request,
-                "Şifreli giriş aktif edildi. Çıkış yaptığınızda ve yeni oturumlarda şifre istenecektir.",
-            )
-        else:
-            messages.success(
-                request,
-                "Şifreli giriş pasif edildi. Artık şifre sorulmadan doğrudan yönetici hesabına giriş sağlanacak.",
-            )
-        return redirect("core:settings")

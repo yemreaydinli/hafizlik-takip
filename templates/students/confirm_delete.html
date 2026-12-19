@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Öğrenciyi sil · Hafızlık Takip{% endblock %}
 {% block content %}
-<div class="card card-narrow" style="text-align:center">
-  <span class="chip-ic danger" style="width:48px;height:48px;border-radius:16px;margin:0 auto 14px"><svg class="ic ic-lg"><use href="#i-trash"/></svg></span>
-  <h1 class="h2" style="font-size:18px">Öğrenci silinsin mi?</h1>
-  <p class="muted mt-2"><strong>{{ object }}</strong> adlı öğrenci ve tüm ders kayıtları kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
+<div class="card card-narrow" style="text-align:center;margin:28px auto">
+  <span class="chip-ic danger" style="width:52px;height:52px;border-radius:16px;margin:0 auto 14px"><svg class="ic ic-lg"><use href="#i-trash"/></svg></span>
+  <h1 class="h2" style="font-size:19px">Öğrenci kaydı silinsin mi?</h1>
+  <p class="muted mt-2"><strong>{{ object }}</strong> adlı öğrenci, tüm günlük ders geçmişi ve hafızlık haritası kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
   <form method="post" class="actions actions-stack mt-4" style="justify-content:center;margin-top:22px">
     {% csrf_token %}
-    <a href="{% url 'students:list' %}" class="btn btn-secondary">Vazgeç</a>
-    <button class="btn btn-danger">Evet, sil</button>
+    <a href="{% url 'students:detail' object.pk %}" class="btn btn-secondary">Vazgeç</a>
+    <button type="submit" class="btn btn-danger">Evet, öğrenciyi sil</button>
   </form>
 </div>
 {% endblock %}

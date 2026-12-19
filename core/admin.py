@@ -1,4 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.shortcuts import redirect
+from django.urls import path, reverse
 
 from .models import BackupLog, SiteSettings
 
@@ -33,6 +35,44 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                "toggle-login-mode/",
+                self.admin_site.admin_view(self.toggle_login_mode_view),
+                name="core_sitesettings_toggle",
+            ),
+        ]
+        return custom_urls + urls
+
+    def toggle_login_mode_view(self, request):
+        if request.method == "POST":
+            site_settings = SiteSettings.load()
+            mode = request.POST.get("password_login_enabled")
+            if mode in ("1", "true", "on", "active"):
+                site_settings.password_login_enabled = True
+            elif mode in ("0", "false", "off", "passive"):
+                site_settings.password_login_enabled = False
+            else:
+                site_settings.password_login_enabled = not site_settings.password_login_enabled
+            site_settings.updated_by = request.user
+            site_settings.save()
+            if site_settings.password_login_enabled:
+                messages.success(
+                    request,
+                    "Şifreli giriş AKTİF edildi. Yeni oturumlarda kullanıcı adı ve şifre istenecektir.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "Şifreli giriş PASİF edildi. Şifre sorulmadan doğrudan yönetici hesabına giriş sağlanacak.",
+                )
+        next_url = request.POST.get("next") or reverse("admin:index")
+        if not next_url.startswith("/admin/"):
+            next_url = reverse("admin:index")
+        return redirect(next_url)
 
     def changelist_view(self, request, extra_context=None):
         SiteSettings.load()
