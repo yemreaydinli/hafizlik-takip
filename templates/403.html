@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Erişim yetkisi yok (403) · Hafızlık Takip{% endblock %}
+
+{% block content %}
+<div class="card card-narrow" style="text-align:center;margin:36px auto">
+  <span class="chip-ic danger" style="width:52px;height:52px;border-radius:16px;margin:0 auto 14px">
+    <svg class="ic ic-lg"><use href="#i-lock"/></svg>
+  </span>
+  <h1 class="h2" style="font-size:20px">Bu sayfaya erişim yetkiniz yok</h1>
+  <p class="small muted mt-2">Bu işlem yalnızca yetkili yönetici hesapları tarafından gerçekleştirilebilir.</p>
+  <div class="actions actions-stack mt-4" style="justify-content:center;margin-top:22px">
+    <a href="{% url 'core:dashboard' %}" class="btn btn-primary">Ana panele dön</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block auth_content %}
+<main class="auth-main" style="min-height:100vh">
+  <div class="card card-narrow" style="text-align:center">
+    <img src="{% static 'img/logo.svg' %}" alt="" width="48" height="48" style="border-radius:14px;margin:0 auto 16px;display:block">
+    <h1 class="h2" style="font-size:20px">Bu sayfaya erişim yetkiniz yok</h1>
+    <div class="mt-4">
+      <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-block">Giriş sayfasına git</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

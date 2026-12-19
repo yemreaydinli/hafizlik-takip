@@ -195,9 +195,16 @@ class PasswordLoginToggleTests(TestCase):
         self.assertIn(reverse("accounts:login"), resp["Location"])
 
     def test_settings_removed_from_main_site_and_managed_in_admin(self):
-        # Ana sitede /ayarlar/ sayfası bulunmamalı
+        # Eski /ayarlar/ adresi açık kalmış sekmeleri 404'te bırakmak yerine /admin/ paneline yönlendirmeli
         self.client.force_login(self.superuser)
-        self.assertEqual(self.client.get("/ayarlar/").status_code, 404)
+        legacy_resp = self.client.get("/ayarlar/")
+        self.assertEqual(legacy_resp.status_code, 302)
+        self.assertEqual(legacy_resp["Location"], "/admin/")
+
+        # Var olmayan bir adreste özel Türkçe 404 şablonu ("Ana panele dön" butonuyla) gösterilmeli
+        not_found_resp = self.client.get("/olmayan-bir-adres-404/")
+        self.assertEqual(not_found_resp.status_code, 404)
+        self.assertContains(not_found_resp, "Aradığınız sayfa bulunamadı", status_code=404)
 
         # Öğretici admin toggle ucuna erişemez (admin login'e yönlendirilir)
         self.client.force_login(self.teacher)

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Sayfa bulunamadı (404) · Hafızlık Takip{% endblock %}
+
+{% block content %}
+<div class="card card-narrow" style="text-align:center;margin:36px auto">
+  <span class="chip-ic warn" style="width:52px;height:52px;border-radius:16px;margin:0 auto 14px">
+    <svg class="ic ic-lg"><use href="#i-alert"/></svg>
+  </span>
+  <h1 class="h2" style="font-size:20px">Aradığınız sayfa bulunamadı</h1>
+  <p class="small muted mt-2">Açmaya çalıştığınız adres taşınmış, kaldırılmış veya yanlış yazılmış olabilir.</p>
+  <div class="actions actions-stack mt-4" style="justify-content:center;margin-top:22px">
+    <a href="{% url 'core:dashboard' %}" class="btn btn-primary">Ana panele dön</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block auth_content %}
+<main class="auth-main" style="min-height:100vh">
+  <div class="card card-narrow" style="text-align:center">
+    <img src="{% static 'img/logo.svg' %}" alt="" width="48" height="48" style="border-radius:14px;margin:0 auto 16px;display:block">
+    <h1 class="h2" style="font-size:20px">Aradığınız sayfa bulunamadı</h1>
+    <p class="small muted mt-2">Açmaya çalıştığınız adres taşınmış veya kaldırılmış olabilir.</p>
+    <div class="mt-4">
+      <a href="{% url 'core:dashboard' %}" class="btn btn-primary btn-block">Ana sayfaya dön</a>
+    </div>
+  </div>
+</main>
+{% endblock %}
