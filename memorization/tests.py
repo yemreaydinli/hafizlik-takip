@@ -117,3 +117,14 @@ class IsJuzHamCoveredTests(TestCase):
             student, *juz_page_range(2), status=MemorizationPage.Status.COMPLETED
         )
         self.assertTrue(is_juz_ham_covered(student, juz_number=2))
+
+    def test_next_ham_page_suggestion_respects_bulk_transferred_pages(self):
+        """Başlangıç Durumu Aktarımı ile aktarılmış cüzlerde öneri '1. sayfa' değil 'tamamlandı (None)' dönmeli."""
+        from .services import get_juz_next_ham_pages
+
+        student = make_student()
+        bulk_apply_range(student, *juz_page_range(5), status=MemorizationPage.Status.COMPLETED)
+        suggestions = get_juz_next_ham_pages(student)
+        self.assertIsNone(suggestions[5]["suggested_page"])
+        self.assertEqual(suggestions[5]["last_local_page"], 20)
+        self.assertEqual(suggestions[6]["suggested_page"], 1)

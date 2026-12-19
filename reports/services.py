@@ -1,5 +1,7 @@
 """PDF (reportlab) ve Excel (openpyxl) rapor üretim servisleri."""
 import io
+import re
+from xml.sax.saxutils import escape as xml_escape
 
 from django.conf import settings
 from openpyxl import Workbook
@@ -69,6 +71,20 @@ _BODY_CELL_STYLE = ParagraphStyle(
 )
 
 
+def _pdf_text(value):
+    """ReportLab Paragraph XML ayrıştırıcısının <, >, & karakterlerinde çökmesini önler."""
+    if value in (None, ""):
+        return "-"
+    return xml_escape(str(value))
+
+
+def _excel_safe_cell(value):
+    """Excel formül enjeksiyonunu (=, +, -, @ ile başlayan metinler) güvenli hale getirir."""
+    if isinstance(value, str) and len(value) > 1 and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{value}"
+    return value
+
+
 def build_pdf_table(title, headers, rows, subtitle=None):
     buffer = io.BytesIO()
     left_margin = right_margin = 1 * cm
@@ -77,15 +93,15 @@ def build_pdf_table(title, headers, rows, subtitle=None):
         leftMargin=left_margin, rightMargin=right_margin,
     )
     styles = _tr_styles()
-    elements = [Paragraph(title, styles["Title"])]
+    elements = [Paragraph(_pdf_text(title), styles["Title"])]
     if subtitle:
-        elements.append(Paragraph(subtitle, styles["Normal"]))
+        elements.append(Paragraph(_pdf_text(subtitle), styles["Normal"]))
     elements.append(Spacer(1, 0.5 * cm))
 
     raw_rows = rows if rows else [["Kayıt bulunamadı"] + [""] * (len(headers) - 1)]
-    header_row = [Paragraph(str(h), _HEADER_CELL_STYLE) for h in headers]
+    header_row = [Paragraph(_pdf_text(h), _HEADER_CELL_STYLE) for h in headers]
     body_rows = [
-        [Paragraph("-" if v in (None, "") else str(v), _BODY_CELL_STYLE) for v in row]
+        [Paragraph(_pdf_text(v), _BODY_CELL_STYLE) for v in row]
         for row in raw_rows
     ]
     data = [header_row] + body_rows
@@ -103,16 +119,17 @@ def build_pdf_table(title, headers, rows, subtitle=None):
 def build_excel_table(title, headers, rows):
     wb = Workbook()
     ws = wb.active
-    ws.title = title[:31] if title else "Rapor"
+    clean_title = re.sub(r"[/\\?*:\[\]]", "-", title or "Rapor").strip() or "Rapor"
+    ws.title = clean_title[:31]
 
-    ws.append(headers)
+    ws.append([_excel_safe_cell(h) for h in headers])
     header_fill = PatternFill(start_color="065F46", end_color="065F46", fill_type="solid")
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = header_fill
 
     for row in rows:
-        ws.append(row)
+        ws.append([_excel_safe_cell(v) for v in row])
 
     for column_cells in ws.columns:
         length = max(len(str(cell.value)) if cell.value is not None else 0 for cell in column_cells)
@@ -215,11 +232,13 @@ def build_student_report_card_pdf(student):
     doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5 * cm, bottomMargin=1.5 * cm)
     styles = _tr_styles()
     elements = [
-        Paragraph(f"Öğrenci Karnesi — {student.full_name}", styles["Title"]),
+        Paragraph(_pdf_text(f"Öğrenci Karnesi — {student.full_name}"), styles["Title"]),
         Paragraph(
-            f"Hafızlığa başlama: {student.start_date.strftime('%d.%m.%Y')} · "
-            f"Öğretici: {student.teacher.get_full_name() or student.teacher.username} · "
-            f"Rapor tarihi: {timezone.localdate().strftime('%d.%m.%Y')}",
+            _pdf_text(
+                f"Hafızlığa başlama: {student.start_date.strftime('%d.%m.%Y')} · "
+                f"Öğretici: {student.teacher.get_full_name() or student.teacher.username} · "
+                f"Rapor tarihi: {timezone.localdate().strftime('%d.%m.%Y')}"
+            ),
             styles["Normal"],
         ),
         Spacer(1, 0.6 * cm),
@@ -271,9 +290,16 @@ def build_student_report_card_pdf(student):
     elements.append(Spacer(1, 0.8 * cm))
 
     elements.append(Paragraph("Son Ders Kayıtları", styles["Heading3"]))
-    lessons = LessonRecord.objects.filter(student=student).order_by("-date")[:20]
+    lessons = LessonRecord.objects.filter(student=student).prefetch_related("revision_ranges").order_by("-date")[:20]
     lesson_headers, lesson_rows = lesson_rows_and_headers(lessons)
-    lesson_table = Table([lesson_headers] + (lesson_rows or [["Kayıt yok"] + [""] * (len(lesson_headers) - 1)]), repeatRows=1)
+    raw_lesson_rows = lesson_rows or [["Kayıt yok"] + [""] * (len(lesson_headers) - 1)]
+    wrapped_headers = [Paragraph(_pdf_text(h), _HEADER_CELL_STYLE) for h in lesson_headers]
+    wrapped_rows = [
+        [Paragraph(_pdf_text(v), _BODY_CELL_STYLE) for v in row]
+        for row in raw_lesson_rows
+    ]
+    lesson_col_widths = [2.8 * cm, 2.0 * cm, 1.8 * cm, 3.0 * cm, 2.8 * cm, 1.6 * cm, 4.0 * cm]
+    lesson_table = Table([wrapped_headers] + wrapped_rows, colWidths=lesson_col_widths, repeatRows=1)
     lesson_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#065f46")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),

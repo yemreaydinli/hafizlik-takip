@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from core.backup import get_backup_status
-from core.models import BackupLog
+from core.models import BackupLog, SiteSettings
 from students.models import Student
 
 
@@ -130,3 +130,122 @@ class BackupBannerTests(BackupTestBase):
         self.client.post(reverse("core:backup"))
         r = self.client.get(reverse("core:dashboard"))
         self.assertNotContains(r, "YEDEK ALINMADI")
+
+
+class PasswordLoginToggleTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.superuser = User.objects.create_superuser(
+            username="superadmin", email="admin@example.com", password="StrongPassword123!", role=User.Role.ADMIN
+        )
+        cls.teacher = User.objects.create_user(
+            username="ogretici1", password="StrongPassword123!", role=User.Role.TEACHER
+        )
+
+    def test_default_password_login_is_enabled(self):
+        self.assertTrue(SiteSettings.is_password_login_enabled())
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("accounts:login"), resp["Location"])
+        login_resp = self.client.get(reverse("accounts:login"))
+        self.assertEqual(login_resp.status_code, 200)
+
+    def test_passive_mode_auto_logs_in_admin_on_dashboard(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.wsgi_request.user, self.superuser)
+
+    def test_passive_mode_login_page_redirects_straight_to_dashboard(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+
+        resp = self.client.get(reverse("accounts:login"))
+        self.assertRedirects(resp, reverse("core:dashboard"))
+
+    def test_passive_mode_django_admin_auto_logs_in_superuser(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+
+        resp = self.client.get("/admin/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.wsgi_request.user, self.superuser)
+
+    def test_switching_back_to_active_requires_password_for_new_sessions(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+
+        # Yeni oturum otomatik giriş yapar
+        self.assertEqual(self.client.get(reverse("core:dashboard")).status_code, 200)
+
+        # Yönetici şifreli girişi tekrar aktif eder
+        self.client.post(reverse("core:settings"), {"password_login_enabled": "1"})
+        self.assertTrue(SiteSettings.is_password_login_enabled())
+
+        # Çıkış yapıldıktan veya yeni bir tarayıcıdan gelindiğinde şifre ister
+        self.client.logout()
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("accounts:login"), resp["Location"])
+
+    def test_settings_view_permissions_and_toggle(self):
+        # Öğretici erişemez
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(reverse("core:settings")).status_code, 403)
+        self.assertEqual(
+            self.client.post(reverse("core:settings"), {"password_login_enabled": "0"}).status_code,
+            403,
+        )
+        self.assertTrue(SiteSettings.is_password_login_enabled())
+
+        # Yönetici pasif ve aktif yapabilir
+        self.client.force_login(self.superuser)
+        resp = self.client.post(reverse("core:settings"), {"password_login_enabled": "0"}, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(SiteSettings.is_password_login_enabled())
+        self.assertEqual(SiteSettings.load().updated_by, self.superuser)
+
+    def test_django_admin_sitesettings_singleton_and_save(self):
+        self.client.force_login(self.superuser)
+        changelist_url = reverse("admin:core_sitesettings_changelist")
+        resp = self.client.get(changelist_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(SiteSettings.objects.filter(pk=1).exists())
+
+        change_url = reverse("admin:core_sitesettings_change", args=[1])
+        post_resp = self.client.post(change_url, {"password_login_enabled": ""})
+        self.assertEqual(post_resp.status_code, 302)
+        s = SiteSettings.load()
+        self.assertFalse(s.password_login_enabled)
+        self.assertEqual(s.updated_by, self.superuser)
+
+        # Tekil ayar silinemez
+        s.delete()
+        self.assertTrue(SiteSettings.objects.filter(pk=1).exists())
+
+    def test_passive_mode_without_active_admin_falls_back_to_login(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+        User.objects.filter(pk=self.superuser.pk).update(is_active=False)
+
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("accounts:login"), resp["Location"])
+
+    def test_logout_in_passive_mode_relogs_in_with_message(self):
+        s = SiteSettings.load()
+        s.password_login_enabled = False
+        s.save()
+
+        self.client.get(reverse("core:dashboard"))
+        resp = self.client.post(reverse("accounts:logout"), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.wsgi_request.user, self.superuser)
+        self.assertContains(resp, "Şifreli giriş pasif olduğu için")

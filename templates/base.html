@@ -29,7 +29,7 @@
     </a>
     <nav class="nav" aria-label="Ana menü">
       <a href="{% url 'lessons:daily_entry' %}" class="nav-item nav-cta"><svg class="ic"><use href="#i-plus"/></svg>Bugünkü ders gir</a>
-      <a href="{% url 'core:dashboard' %}" class="nav-item {% if request.resolver_match.app_name == 'core' and request.resolver_match.url_name != 'backup' %}active{% endif %}"><svg class="ic"><use href="#i-home"/></svg>Panel</a>
+      <a href="{% url 'core:dashboard' %}" class="nav-item {% if request.resolver_match.app_name == 'core' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><svg class="ic"><use href="#i-home"/></svg>Panel</a>
       <a href="{% url 'students:list' %}" class="nav-item {% if request.resolver_match.app_name == 'students' or request.resolver_match.app_name == 'memorization' or request.resolver_match.app_name == 'predictions' %}active{% endif %}"><svg class="ic"><use href="#i-users"/></svg>Öğrenciler</a>
       <a href="{% url 'lessons:list' %}" class="nav-item {% if request.resolver_match.app_name == 'lessons' and request.resolver_match.url_name != 'daily_entry' %}active{% endif %}"><svg class="ic"><use href="#i-book"/></svg>Ders kayıtları</a>
       <a href="{% url 'notifications:list' %}" class="nav-item {% if request.resolver_match.app_name == 'notifications' %}active{% endif %}"><svg class="ic"><use href="#i-bell"/></svg>Uyarılar{% if unread_notifications_count %}<span class="count">{{ unread_notifications_count }}</span>{% endif %}</a>
@@ -37,6 +37,7 @@
       {% if user.is_admin_role %}
       <p class="nav-label">Yönetim</p>
       <a href="{% url 'accounts:teacher_list' %}" class="nav-item {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}"><svg class="ic"><use href="#i-user"/></svg>Öğreticiler</a>
+      <a href="{% url 'core:settings' %}" class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><svg class="ic"><use href="#i-lock"/></svg>Giriş ayarları{% if password_login_enabled is False %}<span class="badge badge-warn nodot" style="margin-left:auto;font-size:10px;padding:1px 7px">Şifresiz</span>{% endif %}</a>
       <a href="{% url 'core:backup' %}" class="nav-item {% if request.resolver_match.url_name == 'backup' %}active{% endif %}"><svg class="ic"><use href="#i-download"/></svg>Yedekleme{% if backup_warning %}<span class="count">!</span>{% endif %}</a>
       <a href="/admin/" class="nav-item"><svg class="ic"><use href="#i-sliders"/></svg>Yönetim paneli</a>
       {% endif %}
@@ -96,7 +97,7 @@
 
   <!-- Mobil alt sekme çubuğu -->
   <nav class="tabbar" aria-label="Hızlı menü">
-    <a href="{% url 'core:dashboard' %}" class="tab {% if request.resolver_match.app_name == 'core' and request.resolver_match.url_name != 'backup' %}active{% endif %}"><svg class="ic ic-lg"><use href="#i-home"/></svg>Panel</a>
+    <a href="{% url 'core:dashboard' %}" class="tab {% if request.resolver_match.app_name == 'core' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><svg class="ic ic-lg"><use href="#i-home"/></svg>Panel</a>
     <a href="{% url 'students:list' %}" class="tab {% if request.resolver_match.app_name == 'students' or request.resolver_match.app_name == 'memorization' or request.resolver_match.app_name == 'predictions' %}active{% endif %}"><svg class="ic ic-lg"><use href="#i-users"/></svg>Öğrenciler</a>
     <a href="{% url 'lessons:daily_entry' %}" class="tab tab-fab" aria-label="Bugünkü ders gir"><span class="fab"><svg class="ic ic-lg"><use href="#i-plus"/></svg></span>Ders gir</a>
     <a href="{% url 'notifications:list' %}" class="tab {% if request.resolver_match.app_name == 'notifications' %}active{% endif %}"><svg class="ic ic-lg"><use href="#i-bell"/></svg>Uyarılar{% if unread_notifications_count %}<span class="badge-dot"></span>{% endif %}</a>
@@ -118,8 +119,9 @@
     <a href="{% url 'lessons:list' %}" class="nav-item"><svg class="ic"><use href="#i-book"/></svg>Ders kayıtları</a>
     <a href="{% url 'reports:index' %}" class="nav-item"><svg class="ic"><use href="#i-chart"/></svg>Raporlar</a>
     {% if user.is_admin_role %}
-    <a href="{% url 'accounts:teacher_list' %}" class="nav-item"><svg class="ic"><use href="#i-user"/></svg>Öğreticiler</a>
-    <a href="{% url 'core:backup' %}" class="nav-item"><svg class="ic"><use href="#i-download"/></svg>Yedekleme{% if backup_warning %}<span class="count">!</span>{% endif %}</a>
+    <a href="{% url 'accounts:teacher_list' %}" class="nav-item {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}"><svg class="ic"><use href="#i-user"/></svg>Öğreticiler</a>
+    <a href="{% url 'core:settings' %}" class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><svg class="ic"><use href="#i-lock"/></svg>Giriş ayarları{% if password_login_enabled is False %}<span class="badge badge-warn nodot" style="margin-left:auto;font-size:10px;padding:1px 7px">Şifresiz</span>{% endif %}</a>
+    <a href="{% url 'core:backup' %}" class="nav-item {% if request.resolver_match.url_name == 'backup' %}active{% endif %}"><svg class="ic"><use href="#i-download"/></svg>Yedekleme{% if backup_warning %}<span class="count">!</span>{% endif %}</a>
     <a href="/admin/" class="nav-item"><svg class="ic"><use href="#i-sliders"/></svg>Yönetim paneli</a>
     {% endif %}
     <hr class="divider" style="margin:8px 0">

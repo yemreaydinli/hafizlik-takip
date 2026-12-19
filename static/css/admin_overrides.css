@@ -118,9 +118,29 @@ div.breadcrumbs {
   font-weight: 600;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a, button, input[type="submit"], input[type="button"], summary, label, .button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* --- Dashboard modül kartları --- */
 #content-main .module {
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 767px) {
+  #header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  div.breadcrumbs {
+    padding: 10px 16px;
+  }
 }

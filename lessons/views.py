@@ -60,13 +60,30 @@ def _validate_ham_coverage_for_revisions(student, form, formset):
     """
     current_ham_range = (form.cleaned_data.get("ham_start_page"), form.cleaned_data.get("ham_end_page"))
     is_valid = True
+    is_absent = form.cleaned_data.get("attendance") == LessonRecord.Attendance.ABSENT
+    seen_juz = set()
     for revision_form in formset.forms:
         if not revision_form.cleaned_data or revision_form.cleaned_data.get("DELETE"):
             continue
         juz_value = revision_form.cleaned_data.get("juz_number")
         if not juz_value:
             continue
+        if is_absent:
+            revision_form.add_error(
+                "juz_number",
+                "Öğrenci derse gelmedi olarak işaretlendiğinde tekrar (has) kaydı girilemez.",
+            )
+            is_valid = False
+            continue
         juz_number = int(juz_value)
+        if juz_number in seen_juz:
+            revision_form.add_error(
+                "juz_number",
+                f"{juz_number}. Cüz bu derste birden fazla kez seçildi.",
+            )
+            is_valid = False
+            continue
+        seen_juz.add(juz_number)
         if not is_juz_ham_covered(student, juz_number, extra_ranges=[current_ham_range]):
             revision_form.add_error(
                 "juz_number",
@@ -143,9 +160,13 @@ def daily_entry(request):
 
     if request.method == "POST":
         student_pk = request.POST.get("student")
-        if student_pk:
-            return redirect(f"{reverse('lessons:create', kwargs={'student_pk': student_pk})}?today=1")
-        messages.error(request, "Lütfen bir öğrenci seçin.")
+        try:
+            target_student = students.filter(pk=int(student_pk)).first() if student_pk else None
+        except (TypeError, ValueError):
+            target_student = None
+        if target_student:
+            return redirect(f"{reverse('lessons:create', kwargs={'student_pk': target_student.pk})}?today=1")
+        messages.error(request, "Lütfen geçerli bir öğrenci seçin.")
 
     return render(request, "lessons/daily_entry.html", {"students": students, "today": timezone.localdate()})
 

@@ -69,3 +69,48 @@ class MarkReadTests(TestCase):
         self.assertNotContains(self.client.get(reverse("notifications:list")), "Tümünü okundu yap")
         self._make(self.s1, self.t1, 2)
         self.assertContains(self.client.get(reverse("notifications:list")), "Tümünü okundu yap (2)")
+
+
+class AlertGenerationEngineTests(TestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user("alert_hoca", password="x", role=User.Role.TEACHER)
+        self.student = Student.objects.create(
+            full_name="Uyarı Test Öğrenci",
+            start_date=date.today(),
+            teacher=self.teacher,
+            status=Student.Status.ACTIVE,
+        )
+
+    def test_pause_and_consecutive_absence_alerts_generated_and_deduplicated(self):
+        from datetime import timedelta
+        from lessons.models import LessonRecord
+        from .services import generate_alerts_for_student
+
+        self.student.start_date = date.today() - timedelta(days=10)
+        self.student.save()
+        for offset in (1, 2, 3):
+            LessonRecord.objects.create(
+                student=self.student,
+                date=date.today() - timedelta(days=offset),
+                attendance=LessonRecord.Attendance.ABSENT,
+            )
+
+        generate_alerts_for_student(self.student)
+        types = set(Notification.objects.filter(student=self.student).values_list("type", flat=True))
+        self.assertIn(Notification.Type.PAUSE, types)
+        self.assertIn(Notification.Type.ABSENCE, types)
+
+        # Aynı gün tekrar çalıştırıldığında mükerrer bildirim üretmemeli
+        count_before = Notification.objects.filter(student=self.student).count()
+        generate_alerts_for_student(self.student)
+        self.assertEqual(Notification.objects.filter(student=self.student).count(), count_before)
+
+    def test_paused_student_does_not_receive_alerts(self):
+        from datetime import timedelta
+        from .services import generate_alerts_for_student
+
+        self.student.start_date = date.today() - timedelta(days=20)
+        self.student.status = Student.Status.PAUSED
+        self.student.save()
+        generate_alerts_for_student(self.student)
+        self.assertEqual(Notification.objects.filter(student=self.student).count(), 0)

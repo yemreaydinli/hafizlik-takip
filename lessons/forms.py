@@ -84,6 +84,15 @@ class LessonRecordForm(forms.ModelForm):
             if qs.exists():
                 self.add_error("date", "Bu öğrenci için bu tarihte zaten bir ders kaydı mevcut.")
 
+        if cleaned_data.get("attendance") == LessonRecord.Attendance.ABSENT:
+            cleaned_data["ham_juz"] = ""
+            cleaned_data["ham_start_page"] = None
+            cleaned_data["ham_end_page"] = None
+            cleaned_data["pismis_done"] = False
+            cleaned_data["pismis_page_count"] = None
+            cleaned_data["quality"] = None
+            return cleaned_data
+
         juz = cleaned_data.get("ham_juz")
         local_start = cleaned_data.get("ham_start_page")
         local_end = cleaned_data.get("ham_end_page")

@@ -493,3 +493,53 @@ class HamCoverageGuardTests(TestCase):
         )
         response = self.client.post(reverse("lessons:update", kwargs={"pk": has_lesson.pk}), data)
         self.assertEqual(response.status_code, 302)
+
+    def test_absent_lesson_clears_ham_and_blocks_has(self):
+        """Gelmedi (absent) seçildiğinde gizli kalan ham verisi kaydedilmemeli ve has reddedilmeli."""
+        start, end = juz_page_range(1)
+        prior = LessonRecord.objects.create(
+            student=self.student, date=date.today() - timedelta(days=4), ham_start_page=start, ham_end_page=end
+        )
+        sync_lesson(prior)
+
+        # Ham alanları dolu gönderilse bile attendance=absent ise temizlenmeli
+        data = self._lesson_post_data(
+            attendance=LessonRecord.Attendance.ABSENT,
+            ham_juz="2",
+            ham_start_page="1",
+            ham_end_page="5",
+            pismis_done="on",
+            pismis_page_count="3",
+        )
+        resp = self.client.post(reverse("lessons:create", kwargs={"student_pk": self.student.pk}), data)
+        self.assertEqual(resp.status_code, 302)
+        created = LessonRecord.objects.get(student=self.student, date=date.today())
+        self.assertIsNone(created.ham_start_page)
+        self.assertIsNone(created.ham_end_page)
+        self.assertFalse(created.pismis_done)
+        self.assertIsNone(created.pismis_page_count)
+
+    def test_duplicate_revision_juz_in_same_lesson_rejected(self):
+        """Aynı derste aynı cüz iki kez has olarak seçilirse reddedilmeli."""
+        start, end = juz_page_range(1)
+        prior = LessonRecord.objects.create(
+            student=self.student, date=date.today() - timedelta(days=2), ham_start_page=start, ham_end_page=end
+        )
+        sync_lesson(prior)
+
+        data = self._lesson_post_data(
+            **{
+                "revision_ranges-TOTAL_FORMS": "2",
+                "revision_ranges-0-juz_number": "1",
+                "revision_ranges-1-juz_number": "1",
+                "revision_ranges-1-start_page": "",
+                "revision_ranges-1-end_page": "",
+            }
+        )
+        resp = self.client.post(reverse("lessons:create", kwargs={"student_pk": self.student.pk}), data)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(LessonRecord.objects.filter(student=self.student, date=date.today()).exists())
+
+    def test_daily_entry_rejects_non_numeric_student_without_500(self):
+        resp = self.client.post(reverse("lessons:daily_entry"), {"student": "gecersiz"})
+        self.assertEqual(resp.status_code, 200)

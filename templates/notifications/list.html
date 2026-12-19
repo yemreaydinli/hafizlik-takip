@@ -6,7 +6,7 @@
   {% if unread_total %}
   <form method="post" action="{% url 'notifications:mark_all_read' %}">
     {% csrf_token %}
-    <button type="submit" class="btn btn-sm"><svg class="ic ic-sm"><use href="#i-check-circle"/></svg>Tümünü okundu yap ({{ unread_total }})</button>
+    <button type="submit" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-check-circle"/></svg>Tümünü okundu yap ({{ unread_total }})</button>
   </form>
   {% endif %}
 </div>

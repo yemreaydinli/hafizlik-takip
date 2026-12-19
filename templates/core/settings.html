@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Giriş ayarları · Hafızlık Takip{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="h1">Giriş ayarları</h1>
+    <p class="sub">Şifreli giriş zorunluluğunu buradan aktif veya pasif yapabilirsiniz.</p>
+  </div>
+</div>
+
+<div class="stack" style="max-width:720px">
+  {% if site_settings.password_login_enabled %}
+  <div class="alert alert-ok" role="status">
+    <svg class="ic"><use href="#i-lock"/></svg>
+    <div class="grow">
+      <p class="alert-title">Şifreli giriş şu anda AKTİF</p>
+      <p class="small">Sisteme erişmek isteyen kullanıcılardan kullanıcı adı ve şifre istenir.</p>
+    </div>
+  </div>
+  {% else %}
+  <div class="alert alert-warn" role="status">
+    <svg class="ic"><use href="#i-shield"/></svg>
+    <div class="grow">
+      <p class="alert-title">Şifreli giriş şu anda PASİF (Otomatik giriş açık)</p>
+      <p class="small">
+        Uygulamaya girildiğinde şifre sorulmadan doğrudan
+        <strong>{% if default_admin %}{{ default_admin.get_full_name|default:default_admin.username }} ({{ default_admin.username }}){% else %}yönetici{% endif %}</strong>
+        hesabına otomatik giriş sağlanır.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="card stack">
+    <div class="row between row-wrap">
+      <div class="grow">
+        <h2 class="h2">Kimlik doğrulama modu</h2>
+        <p class="small muted mt-1">
+          Sistemi tek başınıza kullanıyorsanız şifreli girişi pasif yaparak her seferinde şifre yazmadan doğrudan yönetici hesabınıza bağlanabilirsiniz.
+        </p>
+      </div>
+      {% if site_settings.password_login_enabled %}
+        <span class="badge badge-ok">Aktif</span>
+      {% else %}
+        <span class="badge badge-warn">Pasif</span>
+      {% endif %}
+    </div>
+
+    <hr class="divider" style="margin:4px 0">
+
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <div class="grid cols-md-2">
+        <label class="card" style="cursor:pointer;padding:16px;border-color:{% if site_settings.password_login_enabled %}var(--accent){% else %}var(--line){% endif %};background:{% if site_settings.password_login_enabled %}var(--accent-soft){% else %}var(--surface){% endif %}">
+          <div class="row" style="align-items:flex-start">
+            <input type="radio" name="password_login_enabled" value="1" {% if site_settings.password_login_enabled %}checked{% endif %} style="margin-top:3px;width:18px;height:18px;accent-color:var(--accent)">
+            <div class="grow">
+              <p class="strong">Şifreli giriş aktif</p>
+              <p class="xs muted mt-1">Giriş ekranında kullanıcı adı ve şifre sorulur. Çoklu kullanıcı ve ortak ağlar için önerilir.</p>
+            </div>
+          </div>
+        </label>
+
+        <label class="card" style="cursor:pointer;padding:16px;border-color:{% if not site_settings.password_login_enabled %}var(--warn){% else %}var(--line){% endif %};background:{% if not site_settings.password_login_enabled %}var(--warn-soft){% else %}var(--surface){% endif %}">
+          <div class="row" style="align-items:flex-start">
+            <input type="radio" name="password_login_enabled" value="0" {% if not site_settings.password_login_enabled %}checked{% endif %} style="margin-top:3px;width:18px;height:18px;accent-color:var(--accent)">
+            <div class="grow">
+              <p class="strong">Şifreli giriş pasif</p>
+              <p class="xs muted mt-1">Şifre sormadan doğrudan yönetici hesabına giriş yapar. Tek kişilik hızlı kullanım için uygundur.</p>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <div class="actions actions-stack">
+        <button type="submit" class="btn btn-primary">
+          <svg class="ic ic-sm"><use href="#i-check"/></svg>Ayarı kaydet
+        </button>
+      </div>
+    </form>
+
+    {% if site_settings.updated_by %}
+      <p class="xs faint">Son güncelleme: {{ site_settings.updated_at|date:"d.m.Y H:i" }} · {{ site_settings.updated_by.get_full_name|default:site_settings.updated_by.username }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

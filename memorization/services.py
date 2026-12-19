@@ -154,18 +154,31 @@ def get_juz_next_ham_pages(student):
     from lessons.models import LessonRecord
 
     furthest_local = {}
+
+    # 1) Hem ders senkronizasyonu hem de Başlangıç Durumu Aktarımı ile işaretlenmiş sayfalar
+    studied_pages = (
+        MemorizationPage.objects.filter(student=student)
+        .exclude(status=MemorizationPage.Status.NOT_STUDIED)
+        .values_list("page_number", flat=True)
+    )
+    for page_no in studied_pages:
+        j = juz_of_page(page_no)
+        local_p = absolute_to_local_page(page_no)
+        if j and local_p is not None:
+            if j not in furthest_local or local_p > furthest_local[j]:
+                furthest_local[j] = local_p
+
+    # 2) Henüz senkronize edilmemiş ham ders kayıtları varsa onları da kapsa
     lessons = LessonRecord.objects.filter(
         student=student, ham_start_page__isnull=False, ham_end_page__isnull=False
     ).values("ham_start_page", "ham_end_page")
     for l in lessons:
-        j = juz_of_page(l["ham_start_page"])
-        if not j:
-            continue
-        local_end = absolute_to_local_page(l["ham_end_page"])
-        if local_end is None:
-            continue
-        if j not in furthest_local or local_end > furthest_local[j]:
-            furthest_local[j] = local_end
+        for page_no in range(l["ham_start_page"], l["ham_end_page"] + 1):
+            j = juz_of_page(page_no)
+            local_p = absolute_to_local_page(page_no)
+            if j and local_p is not None:
+                if j not in furthest_local or local_p > furthest_local[j]:
+                    furthest_local[j] = local_p
 
     suggestions = {}
     for juz_number in range(1, TOTAL_JUZ + 1):

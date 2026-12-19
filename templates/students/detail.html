@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block title %}{{ student.full_name }} · Hafızlık Takip{% endblock %}
 
 {% block extra_head %}
@@ -27,7 +27,7 @@
   <div class="card stat">
     <span class="stat-label">İlerleme</span>
     <div class="stat-value tone-ok">%{{ progress.progress_percent }}</div>
-    <div class="progress"><i style="width: {{ progress.progress_percent }}%"></i></div>
+    <div class="progress"><i style="width: {{ progress.progress_percent|unlocalize }}%"></i></div>
   </div>
   <div class="card stat">
     <span class="stat-label">Devam yüzdesi</span>
@@ -35,7 +35,10 @@
     <div class="stat-note">{{ attendance.present }} geldi / {{ attendance.total }} ders</div>
   </div>
   <div class="card stat">
-    <span class="stat-label">Tahmini bitiş</span>
+    <div class="stat-top">
+      <span class="stat-label">Tahmini bitiş</span>
+      <a href="{% url 'predictions:detail' student.pk %}" class="link xs">Detay</a>
+    </div>
     {% if prediction and prediction.estimated_completion_date %}
       <div class="stat-value" style="font-size:22px">{{ prediction.estimated_completion_date|date:"d.m.Y" }}</div>
       <div class="stat-note">{{ prediction.estimated_remaining_days }} gün kaldı</div>
@@ -94,7 +97,7 @@
       {% if target_progress %}
         <hr class="divider">
         <p class="small muted">Bugün itibarıyla olması gereken: <strong>{{ target_progress.expected_pages_by_now }} sayfa</strong> (~{{ target_progress.expected_juz_by_now }}. cüz). Gerçekte pişmiş: <strong>{{ target_progress.actual_pages }} sayfa</strong>.</p>
-        <div class="progress mt-2"><i class="{% if target_progress.target_progress_percent >= 100 %}{% elif target_progress.target_progress_percent >= 80 %}warn{% else %}danger{% endif %}" style="width: {{ target_progress.target_progress_percent }}%"></i></div>
+        <div class="progress mt-2"><i class="{% if target_progress.target_progress_percent >= 100 %}{% elif target_progress.target_progress_percent >= 80 %}warn{% else %}danger{% endif %}" style="width: {{ target_progress.target_progress_percent|unlocalize }}%"></i></div>
         <div class="mt-3">
         {% if target_progress.pages_ahead_behind > 0 %}
           <div class="alert alert-ok"><svg class="ic"><use href="#i-trend"/></svg><div>Hedeften <strong>{{ target_progress.pages_ahead_behind_abs }} sayfa</strong> önde (%{{ target_progress.target_progress_percent }} hedef ilerlemesi).</div></div>

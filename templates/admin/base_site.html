@@ -13,4 +13,9 @@
 </div>
 {% endblock %}
 
-{% block nav-global %}{% endblock %}
+{% block nav-global %}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+  <a href="{% url 'core:settings' %}" style="padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);color:#ecfdf5;font-size:12.5px;text-decoration:none">🔐 Giriş Ayarları</a>
+  <a href="{% url 'core:dashboard' %}" style="padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.16);color:#ecfdf5;font-size:12.5px;text-decoration:none">← Uygulamaya Dön</a>
+</div>
+{% endblock %}

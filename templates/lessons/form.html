@@ -68,7 +68,7 @@
     </div>
   </div>
 
-  <div style="margin-top:24px;padding-top:22px;border-top:1px solid var(--line)">
+  <div id="has-fields" style="margin-top:24px;padding-top:22px;border-top:1px solid var(--line)">
     <h2 class="h2">Has (tekrar) — tekrar edilen cüzler</h2>
     <p class="help" style="margin-bottom:14px">Bugün tekrar edilen cüzleri seçin. Seçilen her cüzün tekrar sayacı otomatik olarak bir artar.</p>
     {{ formset.management_form }}
@@ -111,15 +111,14 @@
   // hoca dilerse her zaman elle değiştirebilir.
   const JUZ_NEXT_HAM_PAGES = {{ juz_next_ham_pages_json|safe }};
 
-  // Devam durumu "Gelmedi" ise ham/tekrar alanlarını gizle
+  // Devam durumu "Gelmedi" ise ham ve tekrar alanlarını gizle
   const attendanceSelect = document.getElementById('id_attendance');
   const hamFields = document.getElementById('ham-fields');
+  const hasFields = document.getElementById('has-fields');
   function toggleHamFields() {
-    if (attendanceSelect && attendanceSelect.value === 'absent') {
-      hamFields.style.display = 'none';
-    } else if (hamFields) {
-      hamFields.style.display = '';
-    }
+    const isAbsent = attendanceSelect && attendanceSelect.value === 'absent';
+    if (hamFields) hamFields.style.display = isAbsent ? 'none' : '';
+    if (hasFields) hasFields.style.display = isAbsent ? 'none' : '';
   }
   if (attendanceSelect) {
     attendanceSelect.addEventListener('change', toggleHamFields);
@@ -187,7 +186,8 @@
         <select name="revision_ranges-${idx}-juz_number" class="input" aria-label="Tekrar edilen cüz">${options}</select>
         <input type="hidden" name="revision_ranges-${idx}-start_page">
         <input type="hidden" name="revision_ranges-${idx}-end_page">
-      </div>`;
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm danger" onclick="this.closest('.revision-row').querySelector('select').value='';this.closest('.revision-row').style.display='none'" aria-label="Satırı kaldır">Kaldır</button>`;
     container.appendChild(row);
     totalForms.value = idx + 1;
   }

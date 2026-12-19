@@ -16,3 +16,12 @@ def backup_context(request):
     from .backup import get_backup_status
     status = get_backup_status()
     return {"backup_status": status, "backup_warning": status["warn"]}
+
+
+def site_settings_context(request):
+    """Yönetici ekranlarında şifreli giriş durumunu göstermek için bağlam verisi."""
+    user = getattr(request, "user", None)
+    if not (user and user.is_authenticated and user.is_admin_role):
+        return {}
+    from .models import SiteSettings
+    return {"password_login_enabled": SiteSettings.is_password_login_enabled()}
