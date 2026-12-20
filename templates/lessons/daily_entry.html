@@ -21,7 +21,7 @@
       <svg class="ic"><use href="#i-search"/></svg>
       <input type="search" id="daily-student-search" class="input" placeholder="Öğrenci adı ile anında ara..." autocomplete="off" aria-label="Öğrenci ara">
     </div>
-    <div class="chip-row" role="tablist" aria-label="Durum filtresi">
+    <div class="chip-grid-3" role="tablist" aria-label="Durum filtresi">
       <button type="button" class="choice-chip is-active" data-entry-filter="all">Tümü ({{ student_entries|length }})</button>
       <button type="button" class="choice-chip" data-entry-filter="pending">Bekleyen ({{ pending_count }})</button>
       <button type="button" class="choice-chip" data-entry-filter="done">Girilen ({{ done_count }})</button>

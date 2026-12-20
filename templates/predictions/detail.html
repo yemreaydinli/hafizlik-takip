@@ -32,7 +32,12 @@
     <div class="stat-note">≈ {{ remaining_juz }} cüz kaldı</div>
   </div>
   <div class="card stat">
-    <span class="stat-label">Tahmin güveni</span>
+    <span class="stat-label with-tip">
+      <span>Tahmin güveni</span>
+      <button type="button" class="info-tip" aria-label="Tahmin güveni açıklaması" data-tip="Hem ham hem has kayıt gün sayısına ve günlük hızların istikrarına göre hesaplanır.">
+        <svg><use href="#i-info"/></svg>
+      </button>
+    </span>
     <div class="stat-value {% if prediction.confidence_level == 'high' %}tone-ok{% elif prediction.confidence_level == 'medium' %}tone-warn{% else %}tone-danger{% endif %}" style="font-size:22px">
       {{ prediction.get_confidence_level_display }}
     </div>
@@ -45,7 +50,12 @@
     <div class="row between">
       <div class="row" style="gap:8px">
         <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-book"/></svg></span>
-        <h2 class="h2">1. Ham (Yeni Ezber) Hattı</h2>
+        <span class="with-tip">
+          <h2 class="h2">1. Ham (Yeni Ezber) Hattı</h2>
+          <button type="button" class="info-tip" aria-label="Ham hattı açıklaması" data-tip="604 sayfanın tamamının en az bir kez yeni ezber (ham) olarak verilmesi ve son cüzün pişmesi için öngörülen hız hattı.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </div>
       {% if prediction.bottleneck_phase == 'ham' %}
         <span class="badge badge-warn">Belirleyici darboğaz</span>
@@ -61,7 +71,12 @@
     <div class="row between">
       <div class="row" style="gap:8px">
         <span class="chip-ic warn"><svg class="ic ic-sm"><use href="#i-repeat"/></svg></span>
-        <h2 class="h2">2. Has (Pişirme / Tekrar) Hattı</h2>
+        <span class="with-tip">
+          <h2 class="h2">2. Has (Pişirme / Tekrar) Hattı</h2>
+          <button type="button" class="info-tip" aria-label="Has hattı açıklaması" data-tip="604 sayfanın tamamının en az bir kez cüz tekrarı (has) verilerek pişmiş hale gelmesi için öngörülen hız hattı.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </div>
       {% if prediction.bottleneck_phase == 'has' %}
         <span class="badge badge-warn">Belirleyici darboğaz</span>

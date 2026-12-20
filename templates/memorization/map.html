@@ -42,7 +42,9 @@
       <span><i class="sw mid"></i>Tekrar gerekiyor (Ham)</span>
       <span><i class="sw off"></i>Çalışılmadı</span>
     </div>
-    <span class="xs faint">İpucu: Aşağıdaki toplu aktarım aralığını hızlıca seçmek için bir cüze dokunabilirsiniz.</span>
+    <button type="button" class="info-tip" aria-label="Harita kullanım ipucu" data-tip="Haritadaki cüz kutucuklarına dokunarak aşağıdaki toplu aktarım için başlangıç ve bitiş cüz aralığını hızlıca seçebilirsiniz.">
+      <svg><use href="#i-info"/></svg>
+    </button>
   </div>
   <div class="juz-map" id="interactive-juz-map">
     {% for juz in juz_map %}
@@ -64,10 +66,12 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-download"/></svg></span>
-      <div>
+      <span class="with-tip">
         <h2 class="h2">Başlangıç durumunu toplu aktar</h2>
-        <p class="help">Öğrenci sisteme kaydedilmeden <strong>önce</strong> ezberlediği veya pişirdiği cüz aralığını tek seferde işaretleyin.</p>
-      </div>
+        <button type="button" class="info-tip" aria-label="Başlangıç durumu aktarımı açıklaması" data-tip="Öğrenci sisteme kaydedilmeden önce ezberlediği veya tekrar ettiği cüz aralığını tek seferde işaretler. Böylece tahmin motoru kalan sayfayı doğru hesaplar ve günlük hızı yapay şekilde şişirmez.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="field-grid two">

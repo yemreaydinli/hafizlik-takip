@@ -40,10 +40,7 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-user"/></svg></span>
-      <div>
-        <h2 class="h2">Kimlik ve iletişim</h2>
-        <p class="help">Öğrencinin temel kimlik ve ulaşım bilgileri.</p>
-      </div>
+      <h2 class="h2">Kimlik ve iletişim</h2>
     </div>
 
     <div class="field">
@@ -70,10 +67,12 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-target"/></svg></span>
-      <div>
+      <span class="with-tip">
         <h2 class="h2">Hafızlık süreci ve hedef</h2>
-        <p class="help">Başlangıç tarihi ve hedef bitiş tarihi, akıllı ilerleme tahmininde kullanılır.</p>
-      </div>
+        <button type="button" class="info-tip" aria-label="Hafızlık süreci açıklaması" data-tip="Başlangıç tarihi ve hedef bitiş tarihi, akıllı ilerleme tahmininde ve hedef sapması uyarılarında kullanılır.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="field">
@@ -89,9 +88,15 @@
 
     {% if form.teacher %}
     <div class="field">
-      <label class="label" for="{{ form.teacher.id_for_label }}">Sorumlu öğretici</label>
+      <label class="label with-tip" for="{{ form.teacher.id_for_label }}">
+        <span>Sorumlu öğretici</span>
+        {% if form.teacher.help_text %}
+        <button type="button" class="info-tip" aria-label="Sorumlu öğretici açıklaması" data-tip="{{ form.teacher.help_text }}">
+          <svg><use href="#i-info"/></svg>
+        </button>
+        {% endif %}
+      </label>
       {{ form.teacher }}
-      {% if form.teacher.help_text %}<p class="help">{{ form.teacher.help_text }}</p>{% endif %}
       {% if form.teacher.errors %}<p class="err">{{ form.teacher.errors|join:", " }}</p>{% endif %}
     </div>
     {% endif %}

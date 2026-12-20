@@ -129,13 +129,95 @@
     </form>
   </div>
 </div>
+<div id="global-tip-popover" class="tip-popover" role="tooltip" hidden></div>
 <script>
   (function () {
     var sheet = document.getElementById('sheet');
     function sync() { if (sheet) sheet.inert = !document.body.classList.contains('sheet-open'); }
     window.toggleSheet = function (open) { document.body.classList.toggle('sheet-open', open); sync(); };
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') window.toggleSheet(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        window.toggleSheet(false);
+        closeTip();
+      }
+    });
     sync();
+
+    // Global Ünlem (!) Bilgi Balonu (Fare ile üzerine gelince ve mobilde dokununca çalışır)
+    var pop = document.getElementById('global-tip-popover');
+    var activeBtn = null;
+    var pinnedByClick = false;
+
+    function positionTip(btn) {
+      if (!pop || !btn) return;
+      var text = btn.getAttribute('data-tip');
+      if (!text) return;
+      pop.textContent = text;
+      pop.hidden = false;
+      var rect = btn.getBoundingClientRect();
+      var pw = pop.offsetWidth;
+      var ph = pop.offsetHeight;
+      var margin = 12;
+      var left = rect.left + (rect.width / 2) - (pw / 2);
+      left = Math.max(margin, Math.min(left, window.innerWidth - pw - margin));
+      var top = rect.top - ph - 10;
+      if (top < margin) top = rect.bottom + 10;
+      pop.style.left = Math.round(left) + 'px';
+      pop.style.top = Math.round(top) + 'px';
+      requestAnimationFrame(function () { pop.classList.add('is-visible'); });
+    }
+
+    function openTip(btn, pinned) {
+      if (activeBtn && activeBtn !== btn) {
+        activeBtn.classList.remove('is-open');
+        activeBtn.setAttribute('aria-expanded', 'false');
+      }
+      activeBtn = btn;
+      pinnedByClick = !!pinned;
+      btn.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+      positionTip(btn);
+    }
+
+    function closeTip() {
+      if (!pop) return;
+      if (activeBtn) {
+        activeBtn.classList.remove('is-open');
+        activeBtn.setAttribute('aria-expanded', 'false');
+      }
+      activeBtn = null;
+      pinnedByClick = false;
+      pop.classList.remove('is-visible');
+      pop.hidden = true;
+    }
+
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.info-tip') : null;
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeBtn === btn && pinnedByClick) closeTip();
+        else openTip(btn, true);
+        return;
+      }
+      if (activeBtn) closeTip();
+    }, true);
+
+    if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      document.addEventListener('mouseover', function (e) {
+        var btn = e.target.closest ? e.target.closest('.info-tip') : null;
+        if (btn && activeBtn !== btn) openTip(btn, false);
+      });
+      document.addEventListener('mouseout', function (e) {
+        var btn = e.target.closest ? e.target.closest('.info-tip') : null;
+        if (btn && activeBtn === btn && !pinnedByClick && !btn.contains(e.relatedTarget)) {
+          closeTip();
+        }
+      });
+    }
+
+    window.addEventListener('scroll', function () { if (activeBtn) closeTip(); }, { passive: true });
+    window.addEventListener('resize', function () { if (activeBtn) closeTip(); });
   })();
 </script>
 {% else %}

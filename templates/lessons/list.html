@@ -20,7 +20,7 @@
   </select>
 
   <input type="hidden" name="attendance" id="lesson-att-input" value="{{ current_attendance }}">
-  <div class="chip-row" role="group" aria-label="Devam durumu filtresi">
+  <div class="chip-grid-4 inline-md" role="group" aria-label="Devam durumu filtresi">
     <button type="button" class="choice-chip {% if not current_attendance %}is-active{% endif %}" data-lesson-att="">Tümü</button>
     {% for value, label in attendance_choices %}
       <button type="button" class="choice-chip {% if value == current_attendance %}is-active{% endif %}" data-lesson-att="{{ value }}">{{ label }}</button>

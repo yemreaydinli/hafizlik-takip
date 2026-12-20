@@ -64,7 +64,7 @@
     <div class="field" id="quality-field-wrap">
       <label class="label">{{ form.quality.label }} <span class="faint xs">(isteğe bağlı)</span></label>
       <div class="sr-only">{{ form.quality }}</div>
-      <div class="chip-row" id="quality-chips">
+      <div class="chip-grid-4" id="quality-chips">
         <button type="button" class="choice-chip" data-qual-val="excellent">Çok İyi</button>
         <button type="button" class="choice-chip" data-qual-val="good">İyi</button>
         <button type="button" class="choice-chip" data-qual-val="average">Orta</button>
@@ -75,13 +75,15 @@
 
   <!-- 2. Ham (Yeni Ezber) ve Pişmiş -->
   <section id="ham-fields" class="form-section">
-    <div class="sec-head row-wrap">
+    <div class="sec-head row-wrap" style="align-items:center">
       <div class="sec-head-left">
         <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-book"/></svg></span>
-        <div>
+        <span class="with-tip">
           <h2 class="h2">Ham (yeni ezber)</h2>
-          <p class="help">Bugün dinletilen yeni dersin cüzünü ve cüz içi sayfa aralığını seçin.</p>
-        </div>
+          <button type="button" class="info-tip" aria-label="Ham ders açıklaması" data-tip="Bugün dinletilen yeni ezber dersinin cüzünü ve cüz içi sayfa aralığını seçin. Cüz seçtiğinizde öğrencinin kaldığı sayfa otomatik önerilir.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </div>
       <span class="badge badge-info nodot" id="ham-count-badge" hidden>0 sayfa</span>
     </div>
@@ -102,31 +104,29 @@
     </div>
     {% endif %}
 
-    <div class="field-grid three">
-      <div class="field">
+    <div class="ham-inputs-grid">
+      <div class="field ham-juz-col">
         <label class="label" for="{{ form.ham_juz.id_for_label }}">{{ form.ham_juz.label }}</label>
         {{ form.ham_juz }}
-        <p class="help ok" id="ham-juz-suggestion-hint"></p>
+        <p class="help ok" id="ham-juz-suggestion-hint" hidden></p>
       </div>
 
       <div class="field">
-        <label class="label" for="{{ form.ham_start_page.id_for_label }}">Başlangıç sayfası</label>
+        <label class="label" for="{{ form.ham_start_page.id_for_label }}">Başlangıç <span class="faint xs" id="ham-start-hint"></span></label>
         <div class="stepper">
           <button type="button" class="step-btn" data-step-target="id_ham_start_local" data-step="-1" aria-label="Başlangıç sayfasını azalt">−</button>
           {{ form.ham_start_page }}
           <button type="button" class="step-btn" data-step-target="id_ham_start_local" data-step="1" aria-label="Başlangıç sayfasını artır">+</button>
         </div>
-        <p class="help" id="ham-start-hint">Önce cüz seçin</p>
       </div>
 
       <div class="field">
-        <label class="label" for="{{ form.ham_end_page.id_for_label }}">Bitiş sayfası</label>
+        <label class="label" for="{{ form.ham_end_page.id_for_label }}">Bitiş <span class="faint xs" id="ham-end-hint"></span></label>
         <div class="stepper">
           <button type="button" class="step-btn" data-step-target="id_ham_end_local" data-step="-1" aria-label="Bitiş sayfasını azalt">−</button>
           {{ form.ham_end_page }}
           <button type="button" class="step-btn" data-step-target="id_ham_end_local" data-step="1" aria-label="Bitiş sayfasını artır">+</button>
         </div>
-        <p class="help" id="ham-end-hint">Önce cüz seçin</p>
       </div>
     </div>
 
@@ -135,12 +135,14 @@
     {% if form.ham_end_page.errors %}<p class="err">{{ form.ham_end_page.errors|join:", " }}</p>{% endif %}
 
     <div>
-      <label class="toggle-card" id="pismis-toggle-card" for="{{ form.pismis_done.id_for_label }}">
+      <label class="toggle-card" style="align-items:center" id="pismis-toggle-card" for="{{ form.pismis_done.id_for_label }}">
         {{ form.pismis_done }}
-        <div class="grow">
-          <p class="strong small">Pişmiş (ham arkası eski sayfalar) okundu</p>
-          <p class="help">Yeni ham dersinin hemen arkasından aynı cüzdeki önceki sayfalar da dinletildiyse işaretleyin.</p>
-        </div>
+        <span class="with-tip grow">
+          <span class="strong small">Pişmiş (ham arkası) okundu</span>
+          <button type="button" class="info-tip" aria-label="Pişmiş açıklaması" data-tip="Yeni ham dersinin hemen arkasından, aynı cüzde daha önce ezberlenmiş önceki sayfalar da dinletildiyse işaretleyin.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </label>
 
       <div id="pismis-count-wrap" class="field mt-3" style="max-width:280px" hidden>
@@ -157,13 +159,15 @@
 
   <!-- 3. Has (Tekrar Edilen Cüzler) — Görsel Cüz Seçici -->
   <section id="has-fields" class="form-section">
-    <div class="sec-head row-wrap">
+    <div class="sec-head row-wrap" style="align-items:center">
       <div class="sec-head-left">
         <span class="chip-ic warn"><svg class="ic ic-sm"><use href="#i-repeat"/></svg></span>
-        <div>
+        <span class="with-tip">
           <h2 class="h2">Has (tekrar edilen cüzler)</h2>
-          <p class="help">Bugün baştan sona tekrar verilen cüzlere dokunun. Yalnızca ham ezberi tamamlanmış cüzler seçilebilir.</p>
-        </div>
+          <button type="button" class="info-tip" aria-label="Has tekrar açıklaması" data-tip="Bugün baştan sona tekrar (has) verilen cüzlere dokunun. Seçilen her cüzün tur sayacı 1 artar. Yalnızca ham ezberi tamamlanmış cüzler seçilebilir.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </div>
       <span class="badge badge-ok nodot" id="has-selected-badge" hidden>0 cüz seçildi</span>
     </div>
@@ -319,7 +323,7 @@
   function updateHamPageBounds(prefill) {
     var juz = hamJuzSelect ? hamJuzSelect.value : '';
     var maxPage = juz && JUZ_PAGE_COUNTS[juz] ? JUZ_PAGE_COUNTS[juz] : 20;
-    var hint = juz ? ('1–' + maxPage + '. sayfa arası') : 'Önce cüz seçin';
+    var hint = juz ? ('(1–' + maxPage + ')') : '';
     [hamStartInput, hamEndInput].forEach(function (el) {
       if (el) { el.max = maxPage; el.min = 1; }
     });
@@ -329,16 +333,18 @@
     if (hamSuggestionHint) {
       if (!juz || !JUZ_NEXT_HAM_PAGES[juz]) {
         hamSuggestionHint.textContent = '';
+        hamSuggestionHint.hidden = true;
       } else {
         var info = JUZ_NEXT_HAM_PAGES[juz];
+        hamSuggestionHint.hidden = false;
         if (info.suggested_page === null) {
-          hamSuggestionHint.textContent = 'Bu cüzün ham ezberi tamamlanmış; aşağıdan tekrar (has) olarak seçebilirsiniz.';
+          hamSuggestionHint.textContent = 'Bu cüzün hamı tamamlanmış; aşağıdan has seçebilirsiniz.';
           if (prefill) { hamStartInput.value = ''; hamEndInput.value = ''; }
         } else if (info.last_local_page) {
-          hamSuggestionHint.textContent = 'Daha önce ' + info.last_local_page + '. sayfaya kadar alındı · Öneri: ' + info.suggested_page + '. sayfa';
+          hamSuggestionHint.textContent = 'Son: ' + info.last_local_page + '. sf · Öneri: ' + info.suggested_page + '. sf';
           if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
         } else {
-          hamSuggestionHint.textContent = 'Bu cüzden ilk ders · Öneri: 1. sayfa';
+          hamSuggestionHint.textContent = 'İlk ders · Öneri: 1. sf';
           if (prefill) { hamStartInput.value = info.suggested_page; hamEndInput.value = info.suggested_page; }
         }
       }

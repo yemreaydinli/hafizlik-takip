@@ -39,10 +39,12 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-user"/></svg></span>
-      <div>
+      <span class="with-tip">
         <h2 class="h2">Kimlik ve iletişim bilgileri</h2>
-        <p class="help">Raporlarda ve öğrenci kartlarında görünecek ad ve iletişim bilgileri.</p>
-      </div>
+        <button type="button" class="info-tip" aria-label="Kimlik bilgileri açıklaması" data-tip="Raporlarda, öğrenci kartlarında ve iletişim listelerinde görünecek öğretici bilgileri.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="field-grid two">
@@ -76,16 +78,22 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic ok"><svg class="ic ic-sm"><use href="#i-lock"/></svg></span>
-      <div>
+      <span class="with-tip">
         <h2 class="h2">Giriş bilgileri</h2>
-        <p class="help">Öğreticinin sisteme giriş yaparken kullanacağı kullanıcı adı ve şifre.</p>
-      </div>
+        <button type="button" class="info-tip" aria-label="Giriş bilgileri açıklaması" data-tip="Öğreticinin sisteme giriş yaparken kullanacağı kullanıcı adı ve en az 8 karakterli şifre.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="field">
-      <label class="label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+      <label class="label with-tip" for="{{ form.username.id_for_label }}">
+        <span>{{ form.username.label }}</span>
+        <button type="button" class="info-tip" aria-label="Kullanıcı adı kuralları" data-tip="Yalnızca harf, rakam ve @ . + - _ karakterlerini kullanabilirsiniz.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </label>
       {{ form.username }}
-      <p class="help">Yalnızca harf, rakam ve <code>@ . + - _</code> karakterlerini kullanın.</p>
       {% if form.username.errors %}<p class="err">{{ form.username.errors|join:", " }}</p>{% endif %}
     </div>
 
@@ -106,12 +114,14 @@
 
   {% if form.is_active %}
   <section class="form-section">
-    <label class="toggle-card {% if form.is_active.value %}is-checked{% endif %}" id="teacher-active-card" for="{{ form.is_active.id_for_label }}">
+    <label class="toggle-card {% if form.is_active.value %}is-checked{% endif %}" style="align-items:center" id="teacher-active-card" for="{{ form.is_active.id_for_label }}">
       {{ form.is_active }}
-      <div class="grow">
-        <p class="strong small">Hesap aktif (sisteme giriş yapabilir)</p>
-        <p class="help">İşareti kaldırırsanız öğreticinin geçmiş kayıtları silinmez ancak sisteme giriş yapamaz.</p>
-      </div>
+      <span class="with-tip grow">
+        <span class="strong small">Hesap aktif (sisteme giriş yapabilir)</span>
+        <button type="button" class="info-tip" aria-label="Hesap durumu açıklaması" data-tip="İşareti kaldırırsanız öğreticinin geçmiş kayıtları silinmez ancak sisteme giriş yapamaz.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </label>
   </section>
   {% endif %}

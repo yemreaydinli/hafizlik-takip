@@ -16,7 +16,7 @@
       <p class="sub">{{ student.start_date|date:"d.m.Y" }} tarihinde başladı · Öğretici: {{ student.teacher.get_full_name|default:student.teacher.username }}</p>
     </div>
   </div>
-  <div class="actions">
+  <div class="actions detail-actions">
     <a href="{% url 'lessons:create' student.pk %}?today=1" class="btn btn-primary"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Ders kaydı</a>
     <a href="{% url 'reports:student_card' student.pk %}" class="btn btn-secondary"><svg class="ic ic-sm"><use href="#i-file"/></svg>PDF karne</a>
     <a href="{% url 'students:update' student.pk %}" class="btn btn-secondary"><svg class="ic ic-sm"><use href="#i-pen"/></svg>Düzenle</a>
@@ -72,7 +72,14 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2 class="h2"><svg class="ic"><use href="#i-target"/></svg>Hedef karşılaştırması</h2></div>
+    <div class="card-head">
+      <span class="with-tip">
+        <h2 class="h2"><svg class="ic"><use href="#i-target"/></svg>Hedef karşılaştırması</h2>
+        <button type="button" class="info-tip" aria-label="Hedef karşılaştırması açıklaması" data-tip="Başlangıç tarihinden hedef tarihe kadar geçen süre oranına göre bugün itibarıyla has (tekrar) ile pişmiş olması gereken sayfa sayısını karşılaştırır.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
+    </div>
     {% if student.target_completion_date %}
       <dl class="kv">
         <dt>Hedef tarih</dt><dd>{{ student.target_completion_date|date:"d.m.Y" }}</dd>
@@ -139,7 +146,14 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2 class="h2"><svg class="ic"><use href="#i-clock"/></svg>Tekrar bekleyen sayfalar</h2></div>
+    <div class="card-head">
+      <span class="with-tip">
+        <h2 class="h2"><svg class="ic"><use href="#i-clock"/></svg>Tekrar bekleyen sayfalar</h2>
+        <button type="button" class="info-tip" aria-label="Tekrar bekleyen sayfalar açıklaması" data-tip="Ham ezberi yapıldığı halde 14 günden uzun süredir hiç has (tekrar) verilmemiş öncelikli sayfalar.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
+    </div>
     {% if stale_pages %}
       <div class="list">
         {% for p in stale_pages %}

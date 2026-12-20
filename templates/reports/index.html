@@ -14,10 +14,12 @@
   <section class="form-section">
     <div class="sec-head-left">
       <span class="chip-ic"><svg class="ic ic-sm"><use href="#i-chart"/></svg></span>
-      <div>
+      <span class="with-tip">
         <h2 class="h2">1. Rapor türünü seçin</h2>
-        <p class="help">İndirmek istediğiniz rapor şablonuna dokunun.</p>
-      </div>
+        <button type="button" class="info-tip" aria-label="Rapor türü açıklaması" data-tip="İndirmek istediğiniz rapor şablonuna dokunun. Seçtiğiniz şablon hem PDF hem Excel (.xlsx) formatında hazırlanabilir.">
+          <svg><use href="#i-info"/></svg>
+        </button>
+      </span>
     </div>
 
     <div class="option-cards two" role="radiogroup" aria-label="Rapor türü">
@@ -72,15 +74,17 @@
   </section>
 
   <section class="form-section" id="report-date-section">
-    <div class="sec-head row-wrap">
+    <div class="sec-head row-wrap" style="align-items:center">
       <div class="sec-head-left">
         <span class="chip-ic info"><svg class="ic ic-sm"><use href="#i-clock"/></svg></span>
-        <div>
+        <span class="with-tip">
           <h2 class="h2" id="date-sec-title">2. Rapor tarihi</h2>
-          <p class="help" id="date-sec-help">Boş bırakılırsa bugünün tarihi esas alınır.</p>
-        </div>
+          <button type="button" class="info-tip" aria-label="Tarih seçimi açıklaması" data-tip="Rapor kapsamına girecek tarihi veya tarih aralığını belirleyin. Boş bırakılırsa bugünün tarihi esas alınır.">
+            <svg><use href="#i-info"/></svg>
+          </button>
+        </span>
       </div>
-      <div class="chip-row" aria-label="Hızlı tarih aralığı">
+      <div class="chip-grid-3" aria-label="Hızlı tarih aralığı">
         <button type="button" class="choice-chip choice-chip-sm" data-date-preset="today">Bugün</button>
         <button type="button" class="choice-chip choice-chip-sm" data-date-preset="week">Son 7 gün</button>
         <button type="button" class="choice-chip choice-chip-sm" data-date-preset="month">Bu ay</button>
